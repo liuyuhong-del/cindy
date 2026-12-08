@@ -14030,7 +14030,43 @@
           "ATTACHMENTS_DOWNLOAD_FAILED_AND_LIMIT_REACHED": "Some attachments were not delivered to {{name}} because of a download failure and the attachment limit. Resend the attachments needed for this request.",
           "GROUP_ASSISTANT_UNAVAILABLE": "{{name}}, connect your Cindy so Cindy can work for you (none of your computers has Cindy online right now).",
           "GROUP_ASSISTANT_DEVICE_REQUIRED": "Choose the computer that should handle this request for {{name}}.",
-          "GROUP_ASSISTANT_DEVICE_OFFLINE": "The computer {{name}} selected for this group is offline."
+          "GROUP_ASSISTANT_DEVICE_OFFLINE": "The computer {{name}} selected for this group is offline.",
+          "TOOL_APPROVAL_OWNER_TIMEOUT": "{{name}} needed approval from the person who set it up and got no answer within 10 minutes, so the action was denied."
+        }
+      },
+      "toolApproval": {
+        "kind": {
+          "command": "Run a command",
+          "read": "Read files",
+          "edit": "Edit files",
+          "web": "Open a web page"
+        },
+        "fallback": "{{title}} needs approval: {{preview}}",
+        "answer": {
+          "allow": "Approve",
+          "deny": "Deny"
+        },
+        "askMine": "{{title}}: needs your approval",
+        "askOther": "{{title}}: waiting for {{name}}",
+        "allow": "Approve",
+        "deny": "Deny",
+        "expiresHint": "Denied automatically if not answered within 10 minutes",
+        "status": {
+          "waiting": "Waiting for {{name}}",
+          "expired": "Not answered in time, denied automatically",
+          "cancelled": "Cancelled",
+          "allowed": {
+            "requester": "Approved by {{name}}",
+            "owner": "Approved by the person who set up this buddy"
+          },
+          "denied": {
+            "requester": "Denied by {{name}}",
+            "owner": "Denied by the person who set up this buddy"
+          }
+        },
+        "answered": {
+          "allow": "Approved",
+          "deny": "Denied"
         }
       },
       "settings": {
@@ -14558,6 +14594,28 @@
               "sameAsOwnerTitle": "Same access as me",
               "sameAsOwnerHint": "Requests from allowed group members run with {{name}}'s own permission tier, just like your own requests.",
               "sameAsOwnerWarning": "Warning: allowed group members can make {{name}} run commands or edit files on this computer according to its own permission tier."
+            },
+            "toolMembers": {
+              "label": "Who can have {{name}} use tools",
+              "allTitle": "Everyone who can ask",
+              "allHint": "Every group member allowed to ask gets the permission above.",
+              "selectedTitle": "Only people I choose",
+              "selectedHint": "Only the members checked below get tools when they @mention {{name}}; everyone else can still chat. With “{{same}}”, they can also have {{name}} start tasks, post in groups and call other buddies.",
+              "delegateConfirm": {
+                "title": "Give {{member}} the same access as you?",
+                "description": "When {{member}} @mentions {{name}} in this group, {{name}} runs at its own permission tier on this computer and can start tasks, post group messages and call other buddies for them. Approvals and sign-ins still come to you. Uncheck them at any time to revoke."
+              },
+              "selfApprove": {
+                "label": "Can approve their own tool requests",
+                "hint": "When a checked member @mentions {{name}} here, they approve in-project reads and edits, ordinary commands and web reads right in the group. Deleting, sending to others, changing permissions, anything outside the project, passwords and administrator prompts still come to you.",
+                "confirmTitle": "Let {{member}} approve their own tool requests?",
+                "confirmDescription": "In turns {{member}} starts, routine tool requests from {{name}} go to them in the group instead of to you, never beyond the current permission level. Every approval is recorded on this computer. Uncheck anytime to take it back.",
+                "recordsTitle": "Approvals members gave themselves",
+                "record": {
+                  "allow": "{{time}} {{member}} approved {{tool}}: {{detail}}",
+                  "deny": "{{time}} {{member}} denied {{tool}}: {{detail}}"
+                }
+              }
             },
             "permissionConfirm": {
               "confirm": "Allow access",

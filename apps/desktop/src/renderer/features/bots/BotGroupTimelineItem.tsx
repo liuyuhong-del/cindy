@@ -75,6 +75,7 @@ import { BotGroupMessageAttachments } from './BotGroupMessageAttachments';
 import { BotGroupQuoteBlock } from './BotGroupQuote';
 import { BotGroupRuntimeFailureNotice } from './BotGroupRuntimeFailureNotice';
 import { BotGroupLiveTaskCard, BotGroupTaskCard } from './BotGroupTaskCard';
+import { BotGroupToolApprovalCard } from './BotGroupToolApprovalCard';
 import type { BotGroupTimelineMessage } from './BotGroupTimelineModel';
 import { type ChatReactionReads, useChatReactions } from './useChatReactions';
 import { ChatMessageHoverActions, ChatMessageReactions } from './ChatServerControls';
@@ -519,7 +520,7 @@ function BotGroupTimelineItemImpl(props: BotGroupTimelineItemProps) {
   const sending = message.pending && !message.sendConfirmed;
   const shareable = message.kind === 'message' && !message.pending;
   const shareAttrs = shareable ? { [SHARE_SESSION_ATTR]: shareScope, [SHARE_MESSAGE_ATTR]: message.id } : {};
-  const hasText = message.content.trim().length > 0;
+  const hasText = !message.toolApproval && message.content.trim().length > 0;
   const hasAttachments = (message.attachments?.length ?? 0) > 0;
   const self = message.authorKind === 'user' && message.isSelf !== false;
   const hasReadMark = hasBotGroupReadMark(message);
@@ -660,6 +661,9 @@ function BotGroupTimelineItemImpl(props: BotGroupTimelineItemProps) {
                 </div>
               ) : null}
               {!share && !hasText && !hasAttachments ? <div className="relative">{quote}{actions}</div> : null}
+              {!share && message.toolApproval ? (
+                <BotGroupToolApprovalCard groupId={props.reactionGroupId} messageId={message.id} approval={message.toolApproval} members={members} />
+              ) : null}
               {!share && reactions}
             </div>
             {threadPreview}
@@ -880,6 +884,9 @@ function BotGroupTimelineItemImpl(props: BotGroupTimelineItemProps) {
                       botId={message.authorBotId} />
                   ) : null}
                   {!share && message.liveTask ? <BotGroupLiveTaskCard task={message.liveTask} /> : null}
+                  {!share && message.toolApproval ? (
+                    <BotGroupToolApprovalCard groupId={props.reactionGroupId} messageId={message.id} approval={message.toolApproval} members={members} />
+                  ) : null}
                   {!share && <BotGroupMessageAttachments attachments={message.attachments ?? []} align="start" onRetryAttachment={retryAttachment} />}
                   <BotGroupHandoffFiles files={message.files ?? []} workDir={props.plan?.workDir ?? null} />
                 </>

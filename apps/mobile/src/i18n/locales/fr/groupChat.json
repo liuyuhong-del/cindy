@@ -208,7 +208,43 @@
       "ATTACHMENTS_DOWNLOAD_FAILED_AND_LIMIT_REACHED": "Certaines pièces jointes n’ont pas été transmises à {{name}} en raison d’un échec de téléchargement et de la limite de pièces jointes. Renvoyez celles nécessaires à cette demande.",
       "GROUP_ASSISTANT_UNAVAILABLE": "{{name}}, connectez votre Cindy pour que Cindy puisse travailler pour vous (aucun de vos Cindy n'est en ligne pour le moment).",
       "GROUP_ASSISTANT_DEVICE_REQUIRED": "{{name}}, choisissez un ordinateur pour ce groupe afin de poursuivre cette demande.",
-      "GROUP_ASSISTANT_DEVICE_OFFLINE": "L’ordinateur choisi par {{name}} pour ce groupe est hors ligne."
+      "GROUP_ASSISTANT_DEVICE_OFFLINE": "L’ordinateur choisi par {{name}} pour ce groupe est hors ligne.",
+      "TOOL_APPROVAL_OWNER_TIMEOUT": "{{name}} attendait l’approbation de la personne qui l’a configuré et n’a pas eu de réponse en 10 minutes : l’action a été refusée."
+    }
+  },
+  "toolApproval": {
+    "kind": {
+      "command": "Exécuter une commande",
+      "read": "Lire des fichiers",
+      "edit": "Modifier des fichiers",
+      "web": "Ouvrir une page web"
+    },
+    "fallback": "{{title}} demande une approbation : {{preview}}",
+    "answer": {
+      "allow": "Approuver",
+      "deny": "Refuser"
+    },
+    "askMine": "{{title}} : attend ton approbation",
+    "askOther": "{{title}} : en attente de {{name}}",
+    "allow": "Approuver",
+    "deny": "Refuser",
+    "expiresHint": "Refusé automatiquement sans réponse sous 10 minutes",
+    "status": {
+      "waiting": "En attente de {{name}}",
+      "expired": "Pas de réponse à temps, refusé automatiquement",
+      "cancelled": "Annulé",
+      "allowed": {
+        "requester": "Approuvé par {{name}}",
+        "owner": "Approuvé par la personne qui a configuré cet ami"
+      },
+      "denied": {
+        "requester": "Refusé par {{name}}",
+        "owner": "Refusé par la personne qui a configuré cet ami"
+      }
+    },
+    "answered": {
+      "allow": "Approuvé",
+      "deny": "Refusé"
     }
   },
   "plan": {

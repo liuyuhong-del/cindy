@@ -204,7 +204,43 @@
       "ATTACHMENTS_DOWNLOAD_FAILED_AND_LIMIT_REACHED": "다운로드 실패 및 첨부 개수 제한으로 일부 첨부 파일이 {{name}}에게 전달되지 않았습니다. 이번 요청에 필요한 파일을 다시 보내 주세요.",
       "GROUP_ASSISTANT_UNAVAILABLE": "{{name}}님, Cindy가 대신 일하게 하려면 내 Cindy를 연결하세요(지금 온라인인 Cindy가 없습니다).",
       "GROUP_ASSISTANT_DEVICE_REQUIRED": "{{name}}님, 이 요청을 계속하려면 이 그룹에서 사용할 컴퓨터를 선택하세요.",
-      "GROUP_ASSISTANT_DEVICE_OFFLINE": "{{name}}님이 이 그룹에서 선택한 컴퓨터가 오프라인입니다."
+      "GROUP_ASSISTANT_DEVICE_OFFLINE": "{{name}}님이 이 그룹에서 선택한 컴퓨터가 오프라인입니다.",
+      "TOOL_APPROVAL_OWNER_TIMEOUT": "{{name}}이(가) 설정한 사람의 승인이 필요했지만 10분 안에 응답이 없어 작업을 거부했어요."
+    }
+  },
+  "toolApproval": {
+    "kind": {
+      "command": "명령 실행",
+      "read": "파일 읽기",
+      "edit": "파일 수정",
+      "web": "웹 페이지 열기"
+    },
+    "fallback": "{{title}} 승인 필요: {{preview}}",
+    "answer": {
+      "allow": "승인",
+      "deny": "거부"
+    },
+    "askMine": "{{title}}: 내 승인이 필요해요",
+    "askOther": "{{title}}: {{name}} 님의 승인 대기 중",
+    "allow": "승인",
+    "deny": "거부",
+    "expiresHint": "10분 안에 응답이 없으면 자동으로 거부돼요",
+    "status": {
+      "waiting": "{{name}} 님의 승인 대기 중",
+      "expired": "시간 안에 응답이 없어 자동으로 거부했어요",
+      "cancelled": "취소됨",
+      "allowed": {
+        "requester": "{{name}} 님이 승인했어요",
+        "owner": "이 동반자를 설정한 사람이 승인했어요"
+      },
+      "denied": {
+        "requester": "{{name}} 님이 거부했어요",
+        "owner": "이 동반자를 설정한 사람이 거부했어요"
+      }
+    },
+    "answered": {
+      "allow": "승인함",
+      "deny": "거부함"
     }
   },
   "plan": {

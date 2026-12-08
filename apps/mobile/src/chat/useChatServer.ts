@@ -532,7 +532,7 @@ export function useChatServerGroup(groupId: string, enabled: boolean, threadRoot
   })();
   const [state, setState] = useJsonSnapshotState<{ identity: string; value: BotGroupChatState; online: boolean; verified: boolean; verifiedNotification?: string; loadingOlder: boolean }>(() => {
     if (cached) api.client.groupAssistant(cached.page.snapshot.room, cached.self);
-    return { identity, value: cached ? { kind: 'ready', group: chatGroupView(cached.page, cached.self, cached.actors, 'group') } : { kind: 'loading' },
+    return { identity, value: cached ? { kind: 'ready', group: chatGroupView(cached.page, cached.self, cached.actors, 'group', api.client.lifecycleCapabilities().supportsToolApproval) } : { kind: 'loading' },
       online: true, verified: false, loadingOlder: false };
   });
   const page = useRef<{ identity: string; page: ChatPage; self: string; actors: ChatActor[] } | null>(cached ? { identity, ...cached } : null);
@@ -650,7 +650,8 @@ export function useChatServerGroup(groupId: string, enabled: boolean, threadRoot
     const history = currentIndex(next.historyRevision)?.result;
     const shown = history ? { ...next, cachedMessages: [...history.messages, ...(next.cachedMessages ?? [])],
       threadRoots: { ...history.roots, ...next.threadRoots } } : next;
-    return { ...chatGroupView(shown, self, actors, 'group'), ...api.client.lifecycleCapabilities(), ...api.client.groupAssistant(shown.snapshot.room, self) };
+    const capabilities = api.client.lifecycleCapabilities();
+    return { ...chatGroupView(shown, self, actors, 'group', capabilities.supportsToolApproval), ...capabilities, ...api.client.groupAssistant(shown.snapshot.room, self) };
   }, [api, currentIndex]);
   const hydrate = useCallback(async (previous: NonNullable<typeof page.current>) => {
     const enriched = await api.client.hydrateThreads(groupId, previous.page);
@@ -1381,6 +1382,11 @@ export function useChatServerGroup(groupId: string, enabled: boolean, threadRoot
     await api.client.react(groupId, messageId, emoji, present, operationId);
     if (valid()) reload();
   }, [valid, enabled, api, groupId, reload]);
+  const answerToolApproval = useCallback(async (messageId: string, decision: 'allow' | 'deny') => {
+    if (!valid() || !enabled) throw new Error('OWNER_CHANGED');
+    await api.client.answerToolApproval(groupId, messageId, decision);
+    if (valid()) reload();
+  }, [valid, enabled, api, groupId, reload]);
   const reactors = useCallback(async (messageId: string, emoji: string, signal?: AbortSignal) => {
     if (!valid() || !enabled) throw new Error('OWNER_CHANGED');
     return api.client.reactors(groupId, messageId, emoji, signal);
@@ -1471,7 +1477,7 @@ export function useChatServerGroup(groupId: string, enabled: boolean, threadRoot
   const threadMeta = useMemo(() => enabled && latest ? chatThreadMetadata(latest.page, latest.self) : undefined, [enabled, latest]);
   return { state: state.identity === identity ? state.value : { kind: 'loading' } as BotGroupChatState,
     listHidden: api.current() && api.client.personalList.hidden(groupId),
-    online: state.identity === identity && state.online, verified: state.identity === identity && state.verified && (!notificationKey || state.verifiedNotification === notificationKey), reload, act, pending, pendingAction, threadMeta, followThread, shareToMain, react, reactors,
+    online: state.identity === identity && state.online, verified: state.identity === identity && state.verified && (!notificationKey || state.verifiedNotification === notificationKey), reload, act, pending, pendingAction, threadMeta, followThread, shareToMain, react, reactors, answerToolApproval,
     listThreads, backfillThreads, threadsSyncing: state.identity === identity && threadsSyncing,
     canQueue: enabled && api.enabled && state.identity === identity && state.value.kind === 'ready' && !api.client.personalList.hidden(groupId),
     acceptListState, isListHidden: () => api.client.personalList.hidden(groupId), loadReadingPage, loadOlder, loadingOlder: state.loadingOlder, media, markRead, uploadAttachment };

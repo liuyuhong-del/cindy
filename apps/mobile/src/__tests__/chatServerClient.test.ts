@@ -1812,3 +1812,55 @@ it('does not count local ChatHistory cache hits toward the load() network backfi
   expect(historyApi).not.toHaveBeenCalled();
   expect(request.mock.calls.filter(([route]) => route.includes('/messages?'))).toHaveLength(0);
 });
+
+describe('group tool approval cards', () => {
+  const card = (data: Record<string, unknown> = {}, author: ChatMessage['author'] = { kind: 'bot', name: 'Helper' }): ChatMessage => ({
+    ...message(30), authorId: id(12), author, threadRootId: id(20),
+    content: [{ type: 'card', namespace: 'cindy.tool-approval', schemaRevision: 1, fallback: 'Run a command needs approval: npm test',
+      data: { approvalId: 'approval-0001', requesterId: id(10), title: 'Run a command', preview: 'npm test',
+        expiresAt: Date.now() + 60_000, status: 'pending', ...data } }] } as ChatMessage);
+  const page = (messages: ChatMessage[]): ChatPage => ({ snapshot: { ...snapshot(), members: [...snapshot().members,
+    { ...snapshot().members[0]!, id: id(12), kind: 'bot', name: 'Helper' }] }, messages, before: null } as ChatPage);
+  function fixture(capabilities: Record<string, number> = { groupToolApproval: 1 }, stored = card()) {
+    const request = vi.fn(async (path: string, method = 'GET', _body?: unknown) => {
+      if (path === '/me') return { actor: { id: id(10), kind: 'human' }, capabilities };
+      if (method === 'GET' && path.endsWith(`/messages/${id(30)}`)) return stored;
+      if (method === 'POST') return { id: id(31) };
+      return [];
+    });
+    return { request, client: createChatServerClient(request as any) };
+  }
+
+  it('shows the card only when the server offers the capability', () => {
+    const on = chatGroupView(page([card()]), id(10), [], 'group', true).messages[0]!;
+    expect(on.toolApproval).toMatchObject({ phase: 'request', mine: true, approvalId: 'approval-0001', title: 'Run a command' });
+    expect(on.content).toBe('');
+    const off = chatGroupView(page([card()]), id(10), [], 'group').messages[0]!;
+    expect(off).not.toHaveProperty('toolApproval');
+    expect(off.content).toContain('npm test');
+  });
+
+  it('ignores an approval card that a person posted', () => {
+    expect(chatGroupView(page([card({}, { kind: 'human', name: 'Other member' })]), id(10), [], 'group', true).messages[0]).not.toHaveProperty('toolApproval');
+  });
+
+  it('answers in the card thread with a one-time operation id', async () => {
+    const { client, request } = fixture();
+    await client.answerToolApproval(id(1), id(30), 'allow');
+    const post = request.mock.calls.find(call => call[1] === 'POST')!;
+    expect(post[0]).toBe(`/conversations/${id(1)}/messages`);
+    expect(post[2]).toMatchObject({ operationId: 'tool-approval-decision:approval-0001', mentions: [], threadRootId: id(20),
+      content: [{ type: 'card', namespace: 'cindy.tool-approval-decision', schemaRevision: 1, data: { approvalId: 'approval-0001', decision: 'allow' } }] });
+  });
+
+  it.each([
+    ['UNSUPPORTED_OPERATION', {}, card()],
+    ['ROLE_REQUIRED', { groupToolApproval: 1 }, card({ requesterId: id(11) })],
+    ['OPERATION_CONFLICT', { groupToolApproval: 1 }, card({ expiresAt: Date.now() - 1 })],
+    ['OPERATION_CONFLICT', { groupToolApproval: 1 }, card({ status: 'allowed', decidedBy: 'owner' })],
+  ] as const)('refuses with %s without posting', async (code, capabilities, stored) => {
+    const { client, request } = fixture(capabilities, stored);
+    await expect(client.answerToolApproval(id(1), id(30), 'deny')).rejects.toThrow(code);
+    expect(request.mock.calls.some(call => call[1] === 'POST')).toBe(false);
+  });
+});

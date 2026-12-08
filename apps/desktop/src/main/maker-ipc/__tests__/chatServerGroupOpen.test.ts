@@ -73,6 +73,7 @@ vi.mock('ws', async () => {
   } };
 });
 import { withChatServer } from '../chatServer.js';
+import { authorizeGroupTool } from '../botGroupToolAuthorization.js';
 import type { BotGroupChatService, BotGroupChatServiceDeps } from '../botGroupChatService.js';
 import type { ChatHistoryState, ChatHistoryStore } from '@cindy/maker-shared/chat-history';
 
@@ -517,6 +518,65 @@ describe('Chat Server group open latency (simulated 100ms per request)', () => {
       expect(ensureLane).toHaveBeenCalledOnce();
       expect(dispatch).toHaveBeenCalledOnce();
       expect(completions).toEqual([]);
+    }
+  });
+
+  it.each([
+    { scenario: 'a member the user did not pick', picked: false },
+    { scenario: 'a member the user picked', picked: true },
+  ])('gives tools to $scenario only while the pick stands', async ({ picked }) => {
+    service.dispose();
+    const botActor = '20000000-0000-4000-8000-000000000001';
+    const requester = '30000000-0000-4000-8000-000000000003';
+    const otherMember = '30000000-0000-4000-8000-000000000004';
+    const request = { ...message, authorId: requester, author: { kind: 'human', name: 'Guest' }, origin: 'user' };
+    fixture.page = [request];
+    fixture.profiles = [{ id: 'local-bot', displayName: 'Bot', avatar: null, status: 'active' }];
+    const settings = (toolMemberIds: string[]) => JSON.stringify({ bots: { 'local-bot': { settings: {
+      projectMode: 'none', guestPermission: 'same-as-owner', toolMembers: 'selected', toolMemberIds,
+    } } } });
+    fixture.companionSettings = settings([picked ? requester : otherMember]);
+    const execution = {
+      id: '40000000-0000-4000-8000-000000000003', conversation_id: rooms[0],
+      source_message_id: request.id, bot_id: botActor, requester_id: requester,
+      context_seq: request.seq, epoch: 1, status: 'running', access_mode: 'tools', access_revision: 1,
+    };
+    const members = [{ id: requester, kind: 'human', name: 'Guest', state: 'joined' },
+      { id: otherMember, kind: 'human', name: 'Other', state: 'joined' },
+      { id: botActor, kind: 'bot', name: 'Bot', state: 'joined', ownerActorId: selfId, guestAccess: 'tools', accessRevision: 1 }];
+    let queued = true;
+    fixture.handle.mockImplementation((route) => {
+      if (route === '/actors') return { body: [{ id: botActor, kind: 'bot', externalId: 'local-bot', name: 'Bot' }] };
+      if (route.endsWith('/snapshot')) return { body: { room: room(rooms[0]), members, messages: [request], cursor: '57' } };
+      if (route.endsWith('/members')) return { body: members };
+      if (route.endsWith(`/messages/${request.id}`)) return { body: request };
+      if (route === '/executions/claim' && queued) {
+        queued = false;
+        return { body: { execution } };
+      }
+      return response(route);
+    });
+    const ensureLane = vi.fn<(input: Record<string, unknown>) => Promise<{ ok: true; sessionId: string }>>(async () => ({ ok: true, sessionId: 'picked-lane' }));
+    const dispatch = vi.fn<(input: Record<string, unknown>) => Promise<{ ok: true }>>(async () => ({ ok: true }));
+    service = withChatServer(local as unknown as BotGroupChatService, {
+      onChanged, validateProjectDir: async (dir: string) => ({ ok: true as const, dir }),
+      ensureLane, dispatch, abortLane: async () => {},
+    } as unknown as BotGroupChatServiceDeps);
+    const ownerAction = () => timed(() => authorizeGroupTool('picked-lane', 'local-bot', 'owner-action').then(() => 'allowed', (error: { code?: string }) => error.code));
+    try {
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(ensureLane).toHaveBeenCalledOnce();
+      expect(dispatch).toHaveBeenCalledOnce();
+      expect(ensureLane.mock.calls[0]![0].chatAccess).toEqual(picked
+        ? { mode: 'tools', revision: 1, maskOwnerId: undefined, guestPolicy: 'full' }
+        : { mode: 'tools', revision: 1, maskOwnerId: undefined });
+      expect(dispatch.mock.calls[0]![0]).toMatchObject({ toolsDisabled: !picked });
+      expect(String(dispatch.mock.calls[0]![0].message).includes('delegatedRequester')).toBe(picked);
+      expect((await ownerAction()).value).toBe(picked ? 'allowed' : 'GROUP_AUTHORIZATION_REQUIRED');
+      fixture.companionSettings = settings([otherMember]);
+      expect((await ownerAction()).value).toBe('GROUP_AUTHORIZATION_REQUIRED');
+    } finally {
+      fixture.companionSettings = null;
     }
   });
 

@@ -14015,7 +14015,43 @@
           "ATTACHMENTS_DOWNLOAD_FAILED_AND_LIMIT_REACHED": "Sebagian lampiran tidak terkirim ke {{name}} karena gagal diunduh dan batas lampiran. Kirim ulang lampiran yang diperlukan untuk permintaan ini.",
           "GROUP_ASSISTANT_UNAVAILABLE": "{{name}}, sambungkan Cindy-mu agar Cindy bisa bekerja untukmu (saat ini belum ada Cindy yang online di komputermu).",
           "GROUP_ASSISTANT_DEVICE_REQUIRED": "Pilih komputer yang harus menangani permintaan ini untuk {{name}}.",
-          "GROUP_ASSISTANT_DEVICE_OFFLINE": "Komputer yang dipilih {{name}} untuk grup ini sedang offline."
+          "GROUP_ASSISTANT_DEVICE_OFFLINE": "Komputer yang dipilih {{name}} untuk grup ini sedang offline.",
+          "TOOL_APPROVAL_OWNER_TIMEOUT": "{{name}} perlu persetujuan dari orang yang menyiapkannya dan tidak mendapat jawaban dalam 10 menit, jadi tindakan ditolak."
+        }
+      },
+      "toolApproval": {
+        "kind": {
+          "command": "Menjalankan perintah",
+          "read": "Membaca file",
+          "edit": "Mengubah file",
+          "web": "Membuka halaman web"
+        },
+        "fallback": "{{title}} perlu persetujuan: {{preview}}",
+        "answer": {
+          "allow": "Setujui",
+          "deny": "Tolak"
+        },
+        "askMine": "{{title}}: perlu persetujuanmu",
+        "askOther": "{{title}}: menunggu {{name}}",
+        "allow": "Setujui",
+        "deny": "Tolak",
+        "expiresHint": "Ditolak otomatis jika tidak dijawab dalam 10 menit",
+        "status": {
+          "waiting": "Menunggu {{name}}",
+          "expired": "Tidak dijawab tepat waktu, ditolak otomatis",
+          "cancelled": "Dibatalkan",
+          "allowed": {
+            "requester": "Disetujui oleh {{name}}",
+            "owner": "Disetujui oleh orang yang menyiapkan rekan ini"
+          },
+          "denied": {
+            "requester": "Ditolak oleh {{name}}",
+            "owner": "Ditolak oleh orang yang menyiapkan rekan ini"
+          }
+        },
+        "answered": {
+          "allow": "Disetujui",
+          "deny": "Ditolak"
         }
       },
       "settings": {
@@ -14543,6 +14579,28 @@
               "sameAsOwnerTitle": "Same access as me",
               "sameAsOwnerHint": "Requests from allowed group members run with {{name}}'s own permission tier, just like your own requests.",
               "sameAsOwnerWarning": "Warning: allowed group members can make {{name}} run commands or edit files on this computer according to its own permission tier."
+            },
+            "toolMembers": {
+              "label": "Siapa yang bisa membuat {{name}} memakai alat",
+              "allTitle": "Semua yang boleh bertanya",
+              "allHint": "Semua anggota yang boleh bertanya mendapat izin di atas.",
+              "selectedTitle": "Hanya orang yang saya pilih",
+              "selectedHint": "Hanya anggota yang dicentang di bawah yang bisa memakai alat saat me-@ {{name}}; yang lain tetap bisa mengobrol. Dengan “{{same}}”, mereka juga bisa meminta {{name}} memulai tugas, mengirim pesan grup, dan memanggil rekan lain.",
+              "delegateConfirm": {
+                "title": "Beri {{member}} akses yang sama dengan Anda?",
+                "description": "Saat {{member}} me-@ {{name}} di grup ini, {{name}} berjalan dengan tingkat izinnya sendiri di komputer ini dan bisa memulai tugas, mengirim pesan grup, serta memanggil rekan lain untuk orang tersebut. Persetujuan dan proses masuk tetap dikirim kepada Anda. Hapus centang kapan saja untuk mencabutnya."
+              },
+              "selfApprove": {
+                "label": "Boleh menyetujui permintaan alatnya sendiri",
+                "hint": "Saat anggota yang dicentang menyebut {{name}} di sini, mereka menyetujui baca dan ubah di dalam proyek, perintah biasa, dan membuka web langsung di grup. Menghapus, mengirim ke orang lain, mengubah izin, apa pun di luar proyek, kata sandi, dan konfirmasi administrator tetap kepadamu.",
+                "confirmTitle": "Izinkan {{member}} menyetujui permintaan alatnya sendiri?",
+                "confirmDescription": "Pada giliran yang dimulai {{member}}, permintaan alat rutin dari {{name}} dikirim kepadanya di grup, bukan kepadamu, tidak melebihi tingkat izin saat ini. Setiap persetujuan dicatat di komputer ini. Hapus centang kapan saja untuk menarik kembali.",
+                "recordsTitle": "Persetujuan oleh anggota",
+                "record": {
+                  "allow": "{{time}} {{member}} menyetujui {{tool}}: {{detail}}",
+                  "deny": "{{time}} {{member}} menolak {{tool}}: {{detail}}"
+                }
+              }
             },
             "permissionConfirm": {
               "confirm": "Confirm",

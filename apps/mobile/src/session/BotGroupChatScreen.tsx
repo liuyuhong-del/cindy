@@ -127,6 +127,7 @@ import { BotGroupMessageAttachments } from './BotGroupMessageAttachments';
 import { ChatMediaTintColor } from './ChatMediaTint';
 import { MessageListVisibilityContext, useMessageListItemVisible, useScrollViewMessageVisibility } from './messageListVisibility';
 import { BotGroupLiveTaskCard, BotGroupTaskCard } from './BotGroupTaskCard';
+import { BotGroupToolApprovalCard } from './BotGroupToolApprovalCard';
 import { BotGroupMarkdownText, BotGroupUserText } from './BotGroupMessageText';
 import { SessionQuickSendProvider } from './SessionQuickSendContext';
 import { randomUUID } from 'expo-crypto';
@@ -1343,6 +1344,7 @@ function BotGroupChatContent({ deviceId, deviceName, groupId, messageId, notific
       onShare: chat.shareToMain ? shareToMain : undefined,
       onReact: !deviceId && chat.server && !direct && chat.react ? react : undefined,
       onLoadReactors: chat.reactors,
+      onAnswerToolApproval: !deviceId && chat.server && group?.supportsToolApproval ? chat.answerToolApproval : undefined,
       selectedImages,
       imageShareBusy,
       onShareImage: !deviceId && chat.server ? shareImage : undefined,
@@ -1725,7 +1727,7 @@ function BotGroupVirtualList({ data, extraData, renderItem, keyExtractor, bottom
 export const BotGroupTimeline = memo(function BotGroupTimeline({
   group, workRows = [], deviceId, online, identityFor, resolveMedia, resolveServerMedia, loadOlder, loadingOlder, continuing, planPending, onContinue, onPlanAction, onEditStep,
   onMessageLayout, onLocateMessage, highlightId, onReply, onOpenThread, threadRootId, pending = EMPTY_PENDING, onPendingAction, onOpenDiagram, onChooseComputer, active = true,
-  onOpenTopic, onRevealShare, onShare, onReact, onLoadReactors, sharedReplies, readBefore, unreadBoundary, earlierRead = false, olderError, onRetrySource, onShareImage, selectedImages, imageShareBusy, onMentionMember,
+  onOpenTopic, onRevealShare, onShare, onReact, onLoadReactors, sharedReplies, readBefore, unreadBoundary, earlierRead = false, olderError, onRetrySource, onShareImage, selectedImages, imageShareBusy, onMentionMember, onAnswerToolApproval,
 }: {
   group: BotGroupRemoteChatData;
   workRows?: BotGroupWorkRow[];
@@ -1758,6 +1760,7 @@ export const BotGroupTimeline = memo(function BotGroupTimeline({
   onShare?: (messageId: string) => void;
   onReact?: (messageId: string, emoji: string, present: boolean) => void;
   onLoadReactors?: (messageId: string, emoji: string, signal?: AbortSignal) => Promise<BotGroupReactor[]>;
+  onAnswerToolApproval?: (messageId: string, decision: 'allow' | 'deny') => Promise<void>;
   onRetrySource?: () => void;
   selectedImages?: string[]; imageShareBusy?: boolean; onShareImage?: (messageId: string) => void;
   sharedReplies?: Record<string, { messageId: string; bySelf: boolean }>;
@@ -2008,7 +2011,7 @@ export const BotGroupTimeline = memo(function BotGroupTimeline({
           footer={messageFooter}
           shareThreadHeader={shareThreadHeaderNode}
           onLongPressMessage={canActionMessage ? openMessageMenu : undefined}
-          topic={!!threadRootId} isRoot={isRoot} active={active} interactive={!selectedImages && (!longRoot || expandedRoot)} onOpenDiagram={onOpenDiagram ? source => onOpenDiagram(source, message) : undefined} onRetrySource={onRetrySource} message={displayMessage} continued={continued} inlineDate={inlineDate} repeatsOwnMinute={repeatsOwnMinute} timelineDay={timelineDay} dateLabels={dateLabels} member={message.authorBotId ? memberById.get(message.authorBotId) : undefined}
+          topic={!!threadRootId} isRoot={isRoot} active={active} interactive={!selectedImages && (!longRoot || expandedRoot)} onOpenDiagram={onOpenDiagram ? source => onOpenDiagram(source, message) : undefined} onRetrySource={onRetrySource} onAnswerToolApproval={onAnswerToolApproval} message={displayMessage} continued={continued} inlineDate={inlineDate} repeatsOwnMinute={repeatsOwnMinute} timelineDay={timelineDay} dateLabels={dateLabels} member={message.authorBotId ? memberById.get(message.authorBotId) : undefined}
           onMentionMember={onMentionMember} assistantEnabled={group.assistantEnabled}
           quoteDisplay={message.quote ? resolveBotGroupQuote(message.quote, quotableMessages) : undefined}
           onLocateQuote={message.quote && onLocateMessage ? () => onLocateMessage(message.quote!.messageId) : undefined}
@@ -2132,7 +2135,7 @@ export const BotGroupTimeline = memo(function BotGroupTimeline({
 });
 
 function BotGroupTimelineItem({
-  groupId, historyRevision, message, footer, shareThreadHeader, onLongPressMessage, topic = false, isRoot = false, onRetrySource, continued = false, inlineDate = false, repeatsOwnMinute, timelineDay, dateLabels, quoteDisplay, onLocateQuote, member, members, deviceId, online, identityFor, mentionLabels, mentionContext, resolveMedia, resolveServerMedia, canContinue, continuing, onContinue,
+  groupId, historyRevision, message, footer, shareThreadHeader, onLongPressMessage, topic = false, isRoot = false, onRetrySource, onAnswerToolApproval, continued = false, inlineDate = false, repeatsOwnMinute, timelineDay, dateLabels, quoteDisplay, onLocateQuote, member, members, deviceId, online, identityFor, mentionLabels, mentionContext, resolveMedia, resolveServerMedia, canContinue, continuing, onContinue,
   plan, planMessages, runningSince, planActionable, planReassignable, planPending, onPlanAction, onEditStep, onPlanAutoContinue, onOpenDiagram, onChooseComputer, onMentionMember, assistantEnabled, interactive = true, active = true,
   joinedNames, joinedExpanded = false, onToggleJoinedExpanded,
 }: {
@@ -2149,6 +2152,7 @@ function BotGroupTimelineItem({
   shareThreadHeader?: ReactNode;
   onLongPressMessage?: (anchorRect?: BotGroupMessageAnchorRect) => void;
   onRetrySource?: () => void;
+  onAnswerToolApproval?: (messageId: string, decision: 'allow' | 'deny') => Promise<void>;
   topic?: boolean; isRoot?: boolean;
   continued?: boolean;
   inlineDate?: boolean;
@@ -2247,7 +2251,8 @@ function BotGroupTimelineItem({
   const authoredShare = sourceShare?.sharedByAuthor ? sourceShare : undefined;
   const contentMentionContext = sourceShare && mentionContext ? { ...mentionContext,
     mentions: sourceShare.mentions ?? { all: false, botIds: [] } } : mentionContext;
-  const content = authoredShare?.content ?? message.content;
+  const content = message.toolApproval?.phase === 'decision' ? t(`groupChat.toolApproval.answered.${message.toolApproval.decision}`)
+    : authoredShare?.content ?? message.content;
   const attachments = authoredShare?.attachments ?? message.attachments ?? [];
   const renderAttachments = (align: 'left' | 'right') => {
     if (!attachments.length) return null;
@@ -2309,6 +2314,8 @@ function BotGroupTimelineItem({
     </View>
   </View>;
   const isPlanCard = message.kind === 'plan';
+  const approvalRequest = message.toolApproval?.phase === 'request' ? message.toolApproval : undefined;
+  const approvalRequester = approvalRequest ? members.find(candidate => candidate.botId === approvalRequest.requesterId) : undefined;
   const isOtherHuman = !isPlanCard && message.authorKind === 'user' && message.isSelf === false;
   const organizer = isPlanCard ? members.find(candidate => candidate.botId === plan?.organizerBotId) : undefined;
   const authorDisplayName = isPlanCard
@@ -2371,6 +2378,9 @@ function BotGroupTimelineItem({
           {message.task ? <BotGroupTaskCard task={message.task} owned={member !== undefined && member.isOwned !== false}
             deviceId={member?.homeDeviceId || deviceId || ''} /> : null}
           {message.liveTask ? <BotGroupLiveTaskCard task={message.liveTask} /> : null}
+          {approvalRequest ? <BotGroupToolApprovalCard approval={approvalRequest}
+            requesterName={approvalRequester ? botGroupMentionDisplayName(approvalRequester) : ''}
+            onAnswer={onAnswerToolApproval ? decision => onAnswerToolApproval(message.id, decision) : undefined} /> : null}
           <BotGroupHandoffFiles files={message.files} />
           {shareFooter}
         </BotGroupPressableMessage>

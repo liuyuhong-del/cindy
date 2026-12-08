@@ -51,6 +51,11 @@ import { projectChatServerPlan } from './chatGroupPlanView.js';
 import { CHAT_SEND_RATE_LIMIT_FALLBACK_MS, createChatGroupSend } from './chatGroupSend.js';
 import path from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
+import { groupBotRequesterMayApprove } from '../../shared/groupBotSettings.js';
+import { createGroupToolApprovalRelay } from './groupToolApprovalCore.js';
+import { attachGroupToolApprovalRelay, decideGroupToolApproval } from './groupToolApprovalHub.js';
+import { appendGroupToolApprovalAudit } from './groupToolApprovalAudit.js';
+import { PERMISSION_INTERACTION_TIMEOUT_MS } from './interactionTimeout.js';
 import { notificationPreview } from '../notificationPreview.js';
 import { createChatMessageNotifications, selectChatAttentionMessage } from './chatMessageNotifications.js';
 import WebSocket from 'ws';
@@ -68,6 +73,7 @@ import {
   type BotGroupDetail, type BotGroupMessageReaders, type BotGroupSpeaker, type BotGroupPlanView, type BotGroupFailure, type BotGroupMessageView, type BotGroupAttachment, type ChatServerApi,
   readBotGroupQuote,
   botGroupMessageSummaryText, readBotGroupCapabilityNotice, readBotGroupAssistantNotice,
+  buildBotGroupToolApprovalDecision, readBotGroupToolApprovalRequest,
   isBotGroupAssistantWaitPrivate, isBotGroupAssistantDeviceWait, type BotGroupAssistantDeviceWait,
 } from '../../shared/botGroupChat.js';
 import type { BotGroupChatService, BotGroupChatServiceDeps, BotGroupPreparedAttachments, BotGroupStepSettledEvent } from './botGroupChatService.js';
@@ -410,6 +416,7 @@ function createChatServer(local: BotGroupChatService, deps: BotGroupChatServiceD
   let supportsMaskHistory = false;
   let supportsPersonalMentionHistory = false;
   let supportsGroupThreadIndex = false;
+  let supportsToolApproval = false;
   let personalMask = false;
   let personalMaskTools = false;
   let singleSpeaker = false;
@@ -420,6 +427,7 @@ function createChatServer(local: BotGroupChatService, deps: BotGroupChatServiceD
   let assistantActorId: string | null = null;
   const groupProjection = createChatGroupProjection({
     selfId: () => selfId, selfDeviceId: () => selfDeviceId, assistantActorId: () => assistantActorId,
+    toolApprovalCards: () => supportsToolApproval,
     canChooseAssistantComputer: () => boundAssistantDevice,
     botId: actor => localBot(actor)?.id,
     localBot, actorHome: actor => actors.find(candidate => candidate.id === actor)?.homeDeviceId,
@@ -1026,6 +1034,7 @@ function createChatServer(local: BotGroupChatService, deps: BotGroupChatServiceD
       supportsExecutor = (me.capabilities as { executionExecutor?: number } | undefined)?.executionExecutor === 1;
       supportsPersonalMentionHistory = groupCaps.supportsPersonalMentionHistory;
       supportsGroupThreadIndex = groupCaps.supportsGroupThreadIndex === true;
+      supportsToolApproval = groupCaps.supportsToolApproval === true;
       personalMaskTools = (me.capabilities as { personalMaskTools?: number } | undefined)?.personalMaskTools === 1;
       supportsMaskHistory = (me.capabilities as { personalMask?: number } | undefined)?.personalMask === 1;
       personalMask = BOT_GROUP_PERSONAL_REPLIES_ENABLED && supportsMaskHistory;
@@ -1317,6 +1326,8 @@ function createChatServer(local: BotGroupChatService, deps: BotGroupChatServiceD
               }
               const createdIds = new Set((event.changes ?? []).flatMap((change: { type?: string; entityId?: string }) =>
                 change.type === 'message.created' && change.entityId ? [change.entityId] : []));
+              if (createdIds.size) void receiveToolApprovals(roomId, [...createdIds].filter((value): value is string => typeof value === 'string'))
+                .catch(error => deps.log?.warn('Group tool approval answer could not be read', chatErrorDiagnostic(error)));
               const committed = history()?.committedSnapshot<Snapshot>(roomId);
               if (committed) void publishMessages(roomId, committed.messages.filter(message => createdIds.has(message.id)))
                 .catch(error => deps.log?.warn('Chat message presentation failed', chatErrorDiagnostic(error)));
@@ -2251,6 +2262,7 @@ function createChatServer(local: BotGroupChatService, deps: BotGroupChatServiceD
       round: { status: 'idle', speakers: [], canContinue: false }, ...previous,
       ...groupProjection.summary(snapshot, false, groupCapabilities()),
       ...(supportsGroupThreadIndex ? { supportsGroupThreadIndex: true } : {}),
+      ...(supportsToolApproval ? { supportsToolApproval: true } : {}),
       ...groupProjection.readPosition(snapshot),
       historyRevision: live.cacheGeneration, messages, hasMoreBefore: live.messages.length >= 100,
       pageOldestSequence: undefined, pageNewestSequence: undefined,
@@ -2456,6 +2468,7 @@ function createChatServer(local: BotGroupChatService, deps: BotGroupChatServiceD
       teammateActivity, ...(!summaryOnly && publishFailure && latestFailureAt > errorReadAt && teammateActivity.phase === 'error' ? { latestFailureAt } : {}),
       projectDir: folder.dir, ...(folder.dir && folder.auto ? { projectDirAuto: true } : {}),
       ...(!direct && supportsGroupThreadIndex ? { supportsGroupThreadIndex: true } : {}),
+      ...(!direct && supportsToolApproval ? { supportsToolApproval: true } : {}),
       ...(!direct && supportsGroupProject ? { supportsGroupProject: true, project: readGroupRepository(s.room.project), ...(supportsGroupProjectGit ? { supportsGroupProjectGit: true } : {}) } : {}),
       ...(singleSpeaker ? { autoContinue: workspace?.autoContinue === true } : {}), speakingBotIds: speakers.map(s => s.botId), planningBotId: planning.get(roomId)?.botId ?? null, openPlan: open ? { id: open.id, status: open.status, currentStep: open.currentStep, stepCount: open.steps.length, currentBotName: open.steps[open.currentStep ?? 0]?.botName ?? null, currentStepStatus: open.steps[open.currentStep ?? 0]?.status ?? null, ...(open.kind ? { kind: open.kind } : {}) } : null,
       ...(metadataRetryAt ? { metadataRetryAt } : {}),
@@ -2517,6 +2530,39 @@ function createChatServer(local: BotGroupChatService, deps: BotGroupChatServiceD
     replacePlanIntent, projection: groupProjection, workspaces, projectFolders, media,
   });
   const { actPlan, autoContinuePlans, claimable, failureSnapshot, markStartedHere, mayStopWork, readMessage, startedHere } = executionCore;
+  const toolApprovals = createGroupToolApprovalRelay({
+    enabled: () => supportsToolApproval && current(),
+    context: sessionId => executionCore.toolApprovalContext(sessionId),
+    mayApprove: (groupId, botId, requesterId) => {
+      const entry = executionPorts.groupBotSettings?.read(groupId, botId);
+      return !!entry && groupBotRequesterMayApprove(entry.settings, requesterId);
+    },
+    post: (groupId, actorId, body) => api<{ id?: string; revision?: number }>(`/conversations/${groupId}/messages`, 'POST', body, actorId),
+    edit: (groupId, messageId, actorId, body) => api<{ revision?: number }>(`/conversations/${groupId}/messages/${id.parse(messageId)}`, 'PATCH', body, actorId),
+    decide: decideGroupToolApproval,
+    audit: entry => {
+      try { appendGroupToolApprovalAudit(entry); }
+      catch (error) { deps.log?.warn('Group tool approval record could not be saved', chatErrorDiagnostic(error)); }
+    },
+    timeoutMs: PERMISSION_INTERACTION_TIMEOUT_MS,
+    now: Date.now,
+    randomId: () => randomUUID().replaceAll('-', ''),
+    text: {
+      title: (kind, toolName) => kind === 'command' || kind === 'read' || kind === 'edit' || kind === 'web'
+        ? t(`bots.groupChat.toolApproval.kind.${kind}`) : toolName,
+      requestFallback: (title, preview) => t('bots.groupChat.toolApproval.fallback').replace('{{title}}', () => title).replace('{{preview}}', () => preview),
+      ownerTimeoutFallback: botName => t('bots.groupChat.notice.capability.TOOL_APPROVAL_OWNER_TIMEOUT').replaceAll('{{name}}', () => botName),
+    },
+    log: deps.log ? { info: (message, meta) => deps.log?.info?.(message, meta), warn: (message, meta) => deps.log?.warn(message, meta) } : undefined,
+  });
+  const detachToolApprovals = attachGroupToolApprovalRelay(toolApprovals);
+  async function receiveToolApprovals(roomId: string, messageIds: string[]) {
+    if (!toolApprovals.hasOpenCards(roomId)) return;
+    for (const messageId of messageIds) {
+      const message = await api<Message>(`/conversations/${roomId}/messages/${id.parse(messageId)}`).catch(() => undefined);
+      if (message) toolApprovals.receive(roomId, message);
+    }
+  }
 
   let polling = false;
   let registrationRetryAt = 0;
@@ -2734,6 +2780,20 @@ function createChatServer(local: BotGroupChatService, deps: BotGroupChatServiceD
         const epoch = botGroupStopRunEpoch(e);
         await api(`/conversations/${target}/executions/${e.id}/control${epoch === undefined ? '' : `?runEpoch=${epoch}`}`, 'POST',
           { operationId: randomUUID(), action: 'stop' });
+        changed(target);
+        return {};
+      }
+      if (action.type === 'toolApproval') {
+        if (!supportsToolApproval) throw new Error('UNSUPPORTED_OPERATION');
+        const card = await api<Message>(`/conversations/${target}/messages/${action.messageId}`);
+        const request = readBotGroupToolApprovalRequest(card);
+        if (!request || request.requesterId !== selfId) throw new Error('ROLE_REQUIRED');
+        if (request.status !== 'pending' || Date.now() >= request.expiresAt) throw new Error('OPERATION_CONFLICT');
+        await api(`/conversations/${target}/messages`, 'POST', {
+          operationId: `tool-approval-decision:${request.approvalId}`,
+          content: [buildBotGroupToolApprovalDecision(request.approvalId, action.decision, t(`bots.groupChat.toolApproval.answer.${action.decision}`))],
+          mentions: [], ...(card.threadRootId ? { threadRootId: card.threadRootId } : {}),
+        });
         changed(target);
         return {};
       }
@@ -3442,6 +3502,8 @@ function createChatServer(local: BotGroupChatService, deps: BotGroupChatServiceD
       pendingChanges.clear();
       for (const pending of pendingReceiptRefresh.values()) clearTimeout(pending);
       pendingReceiptRefresh.clear(); othersRead.clear(); messageReaders.clear();
+      detachToolApprovals();
+      toolApprovals.dispose();
       executionCore.dispose();
       groupSend.dispose();
     },

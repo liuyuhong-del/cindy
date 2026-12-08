@@ -208,7 +208,43 @@
       "ATTACHMENTS_DOWNLOAD_FAILED_AND_LIMIT_REACHED": "Alguns anexos não foram entregues a {{name}} devido a uma falha no download e ao limite de anexos. Reenvie os anexos necessários para este pedido.",
       "GROUP_ASSISTANT_UNAVAILABLE": "{{name}}, conecte seu Cindy para que o Cindy possa trabalhar por você (nenhum Cindy seu está online agora).",
       "GROUP_ASSISTANT_DEVICE_REQUIRED": "{{name}}, escolha um computador para este grupo para continuar a solicitação.",
-      "GROUP_ASSISTANT_DEVICE_OFFLINE": "O computador que {{name}} escolheu para este grupo está offline."
+      "GROUP_ASSISTANT_DEVICE_OFFLINE": "O computador que {{name}} escolheu para este grupo está offline.",
+      "TOOL_APPROVAL_OWNER_TIMEOUT": "{{name}} precisava da aprovação de quem o configurou e não teve resposta em 10 minutos, então a ação foi recusada."
+    }
+  },
+  "toolApproval": {
+    "kind": {
+      "command": "Executar um comando",
+      "read": "Ler arquivos",
+      "edit": "Editar arquivos",
+      "web": "Abrir uma página da web"
+    },
+    "fallback": "{{title}} precisa de aprovação: {{preview}}",
+    "answer": {
+      "allow": "Aprovar",
+      "deny": "Recusar"
+    },
+    "askMine": "{{title}}: precisa da sua aprovação",
+    "askOther": "{{title}}: aguardando {{name}}",
+    "allow": "Aprovar",
+    "deny": "Recusar",
+    "expiresHint": "Recusado automaticamente se não houver resposta em 10 minutos",
+    "status": {
+      "waiting": "Aguardando {{name}}",
+      "expired": "Sem resposta a tempo, recusado automaticamente",
+      "cancelled": "Cancelado",
+      "allowed": {
+        "requester": "Aprovado por {{name}}",
+        "owner": "Aprovado por quem configurou este amigo"
+      },
+      "denied": {
+        "requester": "Recusado por {{name}}",
+        "owner": "Recusado por quem configurou este amigo"
+      }
+    },
+    "answered": {
+      "allow": "Aprovado",
+      "deny": "Recusado"
     }
   },
   "plan": {

@@ -189,6 +189,8 @@ import { finishCompanionEnvironmentRemoval } from '../bot-import/runtime.js';
 import { setImportProbeConfirmation } from '../bot-import/probeAuthorization.js';
 import { requestHostInteraction, allowHostPagePermission } from './interactionRouter.js';
 import { schedulePendingInteractionTimeout, type PendingInteractionTimeoutEntry } from './interactionTimeout.js';
+import { readGroupToolApprovalAudit } from './groupToolApprovalAudit.js';
+import { noteGroupToolApprovalRequested, noteGroupToolApprovalSettled, setGroupToolApprovalDecider } from './groupToolApprovalHub.js';
 import { createTaskActionConfirmation } from './taskActionConfirmation.js';
 import { readTaskActionInput } from './taskActionInput.js';
 import { registerMcpAppsIpc } from '../mcp-apps/ipc.js';
@@ -5004,6 +5006,13 @@ function clearPendingInteraction(requestId: string): PendingInteractionEntry | n
   return entry;
 }
 
+setGroupToolApprovalDecider((sessionId, requestId, decision) => {
+  const entry = pendingInteractionResolvers.get(requestId);
+  if (!entry || entry.sessionId !== sessionId || entry.kind !== 'permission' || entry.migrated || entry.deferredDecision) return false;
+  if (entry.sharedPermission) return entry.sharedPermission.decide(decision);
+  return resolvePendingInteraction(requestId, decision);
+});
+
 function schedulePendingPermissionTimeout(requestId: string, entry: PendingInteractionEntry): void {
   schedulePendingInteractionTimeout(requestId, entry, {
     getPending: id => pendingInteractionResolvers.get(id),
@@ -6993,11 +7002,17 @@ export function installDesktopInteractionListener(session: {
         sharedPermission,
         sessionId: session.id,
         kind: req.kind,
-        resolve,
+        resolve: req.kind === 'permission'
+          ? (decision) => {
+              resolve(decision);
+              noteGroupToolApprovalSettled(session.id, req.requestId, decision);
+            }
+          : resolve,
         request: boundaryRequest,
         persistId: interactionPersistId ?? undefined,
       };
       pendingInteractionResolvers.set(req.requestId, entry);
+      if (boundaryRequest.kind === 'permission') noteGroupToolApprovalRequested(session.id, boundaryRequest);
       wakePresetSilentTurnForInteraction(session.id);
       publishWorkerQuestionState(entry);
       if (sharedPermission) {
@@ -16087,7 +16102,8 @@ export function registerMakerIpc(maker: Maker, options: RegisterMakerIpcOptions)
       path: dir,
       name: path.basename(dir) || dir,
     }));
-    return { ...entry, effectiveProjectDir, availableProjects };
+    const recentSelfApprovals = readGroupToolApprovalAudit(groupId, botId);
+    return { ...entry, effectiveProjectDir, availableProjects, ...(recentSelfApprovals.length ? { recentSelfApprovals } : {}) };
   };
   ipcMain.handle(MAKER_INVOKE.GROUP_BOT_SETTINGS_LIST, async (event, groupIdRaw: unknown) => {
     assertTrustedAppRendererEvent(event);

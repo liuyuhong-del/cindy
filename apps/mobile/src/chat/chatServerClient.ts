@@ -9,7 +9,7 @@ import type { ChatInviteShares } from './chatInviteShare';
 import { createConversationListState } from '@cindy/maker-shared/chatConversationList';
 import type { ChatHistory, ChatHistoryBatch } from '@cindy/maker-shared/chat-history';
 import { GROUP_READING_PAGE_SIZE } from '@cindy/maker-shared/bot-group-unread-window';
-import { isBotGroupAssistantDeviceWait, isBotGroupAssistantNoticeHidden, isBotGroupAssistantWaitPrivate, type BotGroupAssistantDeviceWait, BOT_GROUP_ASSISTANT_AVATAR, readBotGroupAssistantNotice, groupAssistantNoticeCode, groupAssistantNoticeReason, readBotGroupCapabilityNotice, botGroupMessageSummaryText, botGroupQuoteFromMessage, buildBotGroupQuoteCard, readBotGroupExecutionFailure, readBotGroupLiveTaskCard, readBotGroupQuote, readBotGroupQuoteCard, readBotGroupTaskCard, readImportedBotGroupRuntimeFailureCode, type BotGroupAttachment, type BotGroupMemberView, type BotGroupMessageView, type BotGroupRemoteChatData } from '@cindy/maker-shared/botGroupChat';
+import { isBotGroupAssistantDeviceWait, isBotGroupAssistantNoticeHidden, isBotGroupAssistantWaitPrivate, type BotGroupAssistantDeviceWait, BOT_GROUP_ASSISTANT_AVATAR, readBotGroupAssistantNotice, groupAssistantNoticeCode, groupAssistantNoticeReason, readBotGroupCapabilityNotice, botGroupMessageSummaryText, botGroupQuoteFromMessage, buildBotGroupQuoteCard, readBotGroupExecutionFailure, readBotGroupLiveTaskCard, readBotGroupQuote, readBotGroupQuoteCard, readBotGroupTaskCard, readImportedBotGroupRuntimeFailureCode, botGroupToolApprovalView, buildBotGroupToolApprovalDecision, readBotGroupToolApprovalRequest, type BotGroupAttachment, type BotGroupMemberView, type BotGroupMessageView, type BotGroupRemoteChatData } from '@cindy/maker-shared/botGroupChat';
 import { chatGroupMemberName as memberName, chatGroupOwnerName, botGroupActivityAt, botGroupListMessage, botGroupListTaskTitle, botGroupExecutionFailureBatches, projectBotGroupExecutionFailures, extractBotGroupThreadCodeRefsFromMessages, describeBotGroupThreadRootFallback, type BotGroupThreadFilter } from '@cindy/maker-shared/botGroupPresentation';
 import type { HostedRemoteCollectionItem } from '@/device-link/remoteResources';
 import i18next from 'i18next';
@@ -417,7 +417,7 @@ function chatMessageMentions(message: ChatMessage): BotGroupMention {
     botIds: message.mentions ?? [] };
 }
 
-export function chatGroupView(serverPage: ChatPage, selfId: string, actors: readonly ChatActor[] = [], activityScope: 'thread' | 'group' = 'thread'): BotGroupRemoteChatData {
+export function chatGroupView(serverPage: ChatPage, selfId: string, actors: readonly ChatActor[] = [], activityScope: 'thread' | 'group' = 'thread', toolApprovalCards = false): BotGroupRemoteChatData {
   const page: ChatPage = { ...serverPage, snapshot: chatShownSnapshot(serverPage.snapshot, selfId),
     messages: chatShownMessages(serverPage.messages, serverPage.snapshot.members, selfId),
     ...(serverPage.messageUpdates ? { messageUpdates: chatShownMessages(serverPage.messageUpdates, serverPage.snapshot.members, selfId) } : {}),
@@ -473,14 +473,15 @@ export function chatGroupView(serverPage: ChatPage, selfId: string, actors: read
     const task = message.origin === 'system' || planCard ? null : taskCardOf(message);
     const liveTask = message.origin === 'system' || planCard ? null : liveTaskCardOf(message);
     const process = !message.deleted && message.origin !== 'system' && message.author.kind === 'bot' ? message.content.map(readBotGroupProcessCard).find(Boolean) : null;
+    const toolApproval = toolApprovalCards ? botGroupToolApprovalView(message, selfId) : undefined;
     return { id: message.id, sequence, serverSequence: chatCursor(message.seq), kind: capabilityNoticeCode ? 'notice' : planCard ? 'plan' : message.origin === 'system' ? 'notice' : 'message', ...(capabilityNoticeCode ? { capabilityNoticeCode } : {}),
       ...(noticeReason === 'unbound' && assistantNotice?.requesterId === selfId && page.snapshot.assistantComputers && !room.assistant_device_id ? { canChooseAssistantDevice: true as const } : {}),
       ...(message.maskAttribution ? { maskAttribution: message.maskAttribution } : {}),
-      ...(task ? { task } : {}), ...(liveTask ? { liveTask } : {}), ...(process ? { process } : {}), threadRootId: message.threadRootId, replyCount: message.replyCount, reactions: message.reactions,
+      ...(task ? { task } : {}), ...(liveTask ? { liveTask } : {}), ...(process ? { process } : {}), ...(toolApproval ? { toolApproval } : {}), threadRootId: message.threadRootId, replyCount: message.replyCount, reactions: message.reactions,
       authorKind: message.origin === 'system' ? 'system' : message.author.kind === 'human' ? 'user' : 'bot',
       authorBotId: message.authorId, authorName: requester ? memberName(requester, ownerMembers, selfId) : joinedName !== undefined ? joinedName
         : member ? memberName(member, ownerMembers, selfId) : message.author.name,
-      isSelf: message.authorId === selfId, content: contentText(message), mentions: chatMessageMentions(message),
+      isSelf: message.authorId === selfId, content: toolApproval ? '' : contentText(message), mentions: chatMessageMentions(message),
       ...(quote ? { quote: deletedIds.has(quote.messageId) ? { ...quote, originalDeleted: true } : quote } : {}),
       noticeCode: joinedName !== undefined ? 'member-joined' : null, planId: messagePlanId(message), files: [],
       attachments: chatMessageAttachments(message), createdAt: Date.parse(message.createdAt) };
@@ -761,7 +762,7 @@ export function chatGroupView(serverPage: ChatPage, selfId: string, actors: read
         && !mayStopWork(members, selfId, execution.bot_id, execution.requester_id)) }, supportsAttachments: true };
 }
 
-type ChatMe = { actor: { id: string; kind: string }; groupAssistantActorId?: unknown; capabilities?: { groupLifecycleVersion?: number; conversationListStateVersion?: number; groupSingleSpeaker?: number; independentReplies?: number; personalMentionHistory?: number; personalMask?: number; groupMemberAvatar?: number; groupMentionAudiences?: number; groupMemberMentionAll?: number; groupMemberInvites?: number; groupNotificationSettings?: number; groupAssistant?: number; groupThreadIndex?: number } };
+type ChatMe = { actor: { id: string; kind: string }; groupAssistantActorId?: unknown; capabilities?: { groupLifecycleVersion?: number; conversationListStateVersion?: number; groupSingleSpeaker?: number; independentReplies?: number; personalMentionHistory?: number; personalMask?: number; groupMemberAvatar?: number; groupMentionAudiences?: number; groupMemberMentionAll?: number; groupMemberInvites?: number; groupNotificationSettings?: number; groupAssistant?: number; groupThreadIndex?: number; groupToolApproval?: number } };
 
 export interface ChatThreadListOptions {
   scope?: BotGroupThreadFilter;
@@ -934,6 +935,7 @@ export function createChatServerClient(request: ChatRequest, personalList = crea
   let supportsMemberInvites = false;
   let supportsGroupAssistant = false;
   let supportsGroupThreadIndex = false;
+  let supportsToolApproval = false;
   function adopt(capabilities: ChatMe['capabilities']) {
     supportsDissolve = capabilities?.groupLifecycleVersion === 1;
     supportsListRemoval = capabilities?.conversationListStateVersion === 1;
@@ -948,6 +950,7 @@ export function createChatServerClient(request: ChatRequest, personalList = crea
     supportsMemberInvites = capabilities?.groupMemberInvites === 1;
     supportsGroupAssistant = capabilities?.groupAssistant === 1;
     supportsGroupThreadIndex = capabilities?.groupThreadIndex === 1;
+    supportsToolApproval = capabilities?.groupToolApproval === 1;
   }
   if (account.known) adopt(account.known.capabilities);
   async function identity(options?: { allowStale?: boolean; signal?: AbortSignal }) {
@@ -1089,7 +1092,7 @@ export function createChatServerClient(request: ChatRequest, personalList = crea
       const known = account.known;
       return known?.capabilities?.groupAssistant === 1 ? account.groupAssistant?.get(`${known.id}\n${roomId}`)?.revision : undefined;
     },
-    lifecycleCapabilities: () => ({ supportsPersonalMentionHistory, supportsDissolve, supportsListRemoval, singleSpeaker, supportsMemberAvatar, supportsMentionAudiences, supportsMemberMentionAll, supportsMemberInvites, supportsNotificationSettings, supportsGroupAssistant, supportsGroupThreadIndex, supportsScopedStop: singleSpeaker }),
+    lifecycleCapabilities: () => ({ supportsPersonalMentionHistory, supportsDissolve, supportsListRemoval, singleSpeaker, supportsMemberAvatar, supportsMentionAudiences, supportsMemberMentionAll, supportsMemberInvites, supportsNotificationSettings, supportsGroupAssistant, supportsGroupThreadIndex, supportsToolApproval, supportsScopedStop: singleSpeaker }),
     async groupSettings(roomId: string) {
       const [snapshot, self] = await Promise.all([
         request<ChatSnapshot>(`/conversations/${chatId(roomId)}/snapshot`), identity(),
@@ -1994,6 +1997,20 @@ export function createChatServerClient(request: ChatRequest, personalList = crea
         }
         throw error;
       }
+    },
+    async answerToolApproval(roomId: string, messageId: string, decision: 'allow' | 'deny') {
+      const room = chatId(roomId);
+      const self = await identity();
+      if (!supportsToolApproval) throw new Error('UNSUPPORTED_OPERATION');
+      const card = await request<ChatMessage>(`/conversations/${room}/messages/${chatId(messageId)}`, 'GET');
+      const approval = readBotGroupToolApprovalRequest(card);
+      if (!approval || approval.requesterId !== self) throw new Error('ROLE_REQUIRED');
+      if (approval.status !== 'pending' || Date.now() >= approval.expiresAt) throw new Error('OPERATION_CONFLICT');
+      await request(`/conversations/${room}/messages`, 'POST', {
+        operationId: `tool-approval-decision:${approval.approvalId}`,
+        content: [buildBotGroupToolApprovalDecision(approval.approvalId, decision, i18next.t(`groupChat.toolApproval.answer.${decision}`))],
+        mentions: [], ...(card.threadRootId ? { threadRootId: card.threadRootId } : {}),
+      });
     },
     async react(roomId: string, messageId: string, emoji: string, present: boolean, operationId: string) {
       return request(`/conversations/${chatId(roomId)}/messages/${chatId(messageId)}/reactions`, 'POST', { operationId, emoji, present });

@@ -1,7 +1,7 @@
 import type { InteractionDecision, InteractionRequest } from '@cindy/maker-core';
 import type { SharedPermission } from './sharedPermission.js';
 
-const PERMISSION_INTERACTION_TIMEOUT_MS = 10 * 60 * 1000;
+export const PERMISSION_INTERACTION_TIMEOUT_MS = 10 * 60 * 1000;
 
 export interface PendingInteractionTimeoutEntry {
   sharedPermission?: SharedPermission;

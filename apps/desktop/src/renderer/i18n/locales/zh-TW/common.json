@@ -13962,7 +13962,43 @@
           "ATTACHMENTS_DOWNLOAD_FAILED_AND_LIMIT_REACHED": "部分附件下載失敗，另一些超出本輪數量上限，未能交給 {{name}}。請分批重新傳送需要的附件。",
           "GROUP_ASSISTANT_UNAVAILABLE": "{{name}}，連接你的 Cindy 後才能讓 Cindy 替你工作（你的電腦上現在沒有在線的 Cindy）。",
           "GROUP_ASSISTANT_DEVICE_REQUIRED": "{{name}}，請先選擇本群組的執行電腦，選好後會繼續這項請求。",
-          "GROUP_ASSISTANT_DEVICE_OFFLINE": "{{name}} 在本群組選擇的執行電腦已離線。"
+          "GROUP_ASSISTANT_DEVICE_OFFLINE": "{{name}} 在本群組選擇的執行電腦已離線。",
+          "TOOL_APPROVAL_OWNER_TIMEOUT": "{{name}} 有一項操作需要所屬成員確認，10 分鐘內沒有回應，已自動拒絕。"
+        }
+      },
+      "toolApproval": {
+        "kind": {
+          "command": "執行指令",
+          "read": "讀取檔案",
+          "edit": "修改檔案",
+          "web": "瀏覽網頁"
+        },
+        "fallback": "{{title}}，等待確認：{{preview}}",
+        "answer": {
+          "allow": "核准",
+          "deny": "拒絕"
+        },
+        "askMine": "{{title}}，需要你確認",
+        "askOther": "{{title}}，等待 {{name}} 確認",
+        "allow": "核准",
+        "deny": "拒絕",
+        "expiresHint": "10 分鐘內未確認會自動拒絕",
+        "status": {
+          "waiting": "等待 {{name}} 確認",
+          "expired": "逾時未確認，已自動拒絕",
+          "cancelled": "已取消",
+          "allowed": {
+            "requester": "{{name}} 已核准",
+            "owner": "夥伴的所屬成員已核准"
+          },
+          "denied": {
+            "requester": "{{name}} 已拒絕",
+            "owner": "夥伴的所屬成員已拒絕"
+          }
+        },
+        "answered": {
+          "allow": "已核准",
+          "deny": "已拒絕"
         }
       },
       "settings": {
@@ -14490,6 +14526,28 @@
               "sameAsOwnerTitle": "所有群成員都和我一樣",
               "sameAsOwnerHint": "允許提問的群成員皆按 {{name}} 自身的權限檔執行，與你本人提問相同。",
               "sameAsOwnerWarning": "注意：開啟後，允許提問的群成員都能讓 {{name}} 依自身權限在這台電腦上讀寫檔案或執行指令。"
+            },
+            "toolMembers": {
+              "label": "誰能讓 {{name}} 用工具",
+              "allTitle": "所有能提問的群成員",
+              "allHint": "能提問的群成員都按上面的權限使用工具。",
+              "selectedTitle": "只有我指定的人",
+              "selectedHint": "僅下列勾選的群成員 @ {{name}} 時能用工具，其他人仍只能對話。選「{{same}}」時，被勾選的人還能讓 {{name}} 新建任務、發群訊息和呼叫其他夥伴。",
+              "delegateConfirm": {
+                "title": "讓 {{member}} 擁有和你一樣的權限？",
+                "description": "{{member}} 在本群 @ {{name}} 時，{{name}} 會按自身權限檔在這台電腦上執行，並能替對方新建任務、發群訊息和呼叫其他夥伴。需要核准或登入時仍由你確認。隨時取消勾選即可撤回。"
+              },
+              "selfApprove": {
+                "label": "可以自己核准工具請求",
+                "hint": "勾選的成員在群組裡 @ {{name}} 時，專案內的讀寫、一般指令和讀取網頁由對方在群組裡核准。刪除、對外傳送、變更權限、專案外的操作、密碼與系統管理員確認仍由你確認。",
+                "confirmTitle": "讓 {{member}} 自己核准工具請求？",
+                "confirmDescription": "{{member}} 觸發的回合裡，{{name}} 的日常工具請求會發到群組由對方核准，不再跳給你；可核准的範圍不超過目前的權限等級。每次核准都會記錄在這台電腦上，隨時取消勾選即可收回。",
+                "recordsTitle": "成員自己核准的紀錄",
+                "record": {
+                  "allow": "{{time}} {{member}} 核准了 {{tool}}：{{detail}}",
+                  "deny": "{{time}} {{member}} 拒絕了 {{tool}}：{{detail}}"
+                }
+              }
             },
             "permissionConfirm": {
               "confirm": "確認開啟",

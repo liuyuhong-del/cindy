@@ -13962,7 +13962,43 @@
           "ATTACHMENTS_DOWNLOAD_FAILED_AND_LIMIT_REACHED": "部分附件下载失败，另一些超出本轮数量上限，未能交给 {{name}}。请分批重新发送需要的附件。",
           "GROUP_ASSISTANT_UNAVAILABLE": "{{name}}，连接你的 Cindy 后才能让 Cindy 替你干活（你的电脑上现在没有在线的 Cindy）。",
           "GROUP_ASSISTANT_DEVICE_REQUIRED": "{{name}}，请先选择本群的执行电脑，选好后会继续这条请求。",
-          "GROUP_ASSISTANT_DEVICE_OFFLINE": "{{name}} 在本群选的执行电脑已离线。"
+          "GROUP_ASSISTANT_DEVICE_OFFLINE": "{{name}} 在本群选的执行电脑已离线。",
+          "TOOL_APPROVAL_OWNER_TIMEOUT": "{{name}} 有一项操作需要所属成员确认，10 分钟内没有回应，已自动拒绝。"
+        }
+      },
+      "toolApproval": {
+        "kind": {
+          "command": "运行命令",
+          "read": "读取文件",
+          "edit": "修改文件",
+          "web": "访问网页"
+        },
+        "fallback": "{{title}}，等待确认：{{preview}}",
+        "answer": {
+          "allow": "批准",
+          "deny": "拒绝"
+        },
+        "askMine": "{{title}}，需要你确认",
+        "askOther": "{{title}}，等待 {{name}} 确认",
+        "allow": "批准",
+        "deny": "拒绝",
+        "expiresHint": "10 分钟内未确认会自动拒绝",
+        "status": {
+          "waiting": "等待 {{name}} 确认",
+          "expired": "超时未确认，已自动拒绝",
+          "cancelled": "已取消",
+          "allowed": {
+            "requester": "{{name}} 已批准",
+            "owner": "伙伴的所属成员已批准"
+          },
+          "denied": {
+            "requester": "{{name}} 已拒绝",
+            "owner": "伙伴的所属成员已拒绝"
+          }
+        },
+        "answered": {
+          "allow": "已批准",
+          "deny": "已拒绝"
         }
       },
       "settings": {
@@ -14490,6 +14526,28 @@
               "sameAsOwnerTitle": "所有群成员都和我一样",
               "sameAsOwnerHint": "允许提问的群成员都按 {{name}} 自身的权限档执行，和你自己提问一样。",
               "sameAsOwnerWarning": "注意：开启后，允许提问的群成员都能让 {{name}} 按自身权限在这台电脑上读写文件或运行命令。"
+            },
+            "toolMembers": {
+              "label": "谁能让 {{name}} 用工具",
+              "allTitle": "所有能提问的群成员",
+              "allHint": "能提问的群成员都按上面的权限使用工具。",
+              "selectedTitle": "只有我指定的人",
+              "selectedHint": "仅下列勾选的群成员 @ {{name}} 时能用工具，其他人仍只能对话。选「{{same}}」时，被勾选的人还能让 {{name}} 新建任务、发群消息和调用其他伙伴。",
+              "delegateConfirm": {
+                "title": "让 {{member}} 拥有和你一样的权限？",
+                "description": "{{member}} 在本群 @ {{name}} 时，{{name}} 会按自身权限档在这台电脑上执行，并能替 TA 新建任务、发群消息和调用其他伙伴。需要审批或登录时仍由你确认。随时取消勾选即可撤回。"
+              },
+              "selfApprove": {
+                "label": "可以自己批工具审批",
+                "hint": "勾选的成员在群里 @ {{name}} 时，项目内的读写、普通命令和读网页由 TA 在群里点批。删除、对外发送、改权限、项目外的操作、密码和管理员确认仍由你确认。",
+                "confirmTitle": "让 {{member}} 自己批工具审批？",
+                "confirmDescription": "{{member}} 触发的轮次里，{{name}} 的日常工具审批会发到群里由 TA 批，不再弹给你；能批的范围不超过当前权限档位。每次批准都记录在这台电脑上，随时取消勾选即可撤回。",
+                "recordsTitle": "成员自己批的记录",
+                "record": {
+                  "allow": "{{time}} {{member}} 批准了 {{tool}}：{{detail}}",
+                  "deny": "{{time}} {{member}} 拒绝了 {{tool}}：{{detail}}"
+                }
+              }
             },
             "permissionConfirm": {
               "confirm": "确认开启",

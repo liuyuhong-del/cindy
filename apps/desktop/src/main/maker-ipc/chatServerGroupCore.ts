@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
   BOT_GROUP_ASSISTANT_AVATAR, BOT_GROUP_ASSISTANT_NAME, BOT_GROUP_MAX_MEMBERS, BOT_GROUP_NAME_MAX_CHARS,
-  botGroupMessageSummaryText, chatGroupNotificationPreference, groupAssistantNoticeCode, groupAssistantNoticeReason,
+  botGroupMessageSummaryText, botGroupToolApprovalView, chatGroupNotificationPreference, groupAssistantNoticeCode, groupAssistantNoticeReason,
   isBotGroupAssistantNoticeHidden, readBotGroupAssistantNotice, readBotGroupCapabilityNotice,
   readBotGroupLiveTaskCard, readBotGroupProcessCard, readBotGroupQuote, readBotGroupQuoteCard,
   readBotGroupTaskCard, readBotGroupThreadShareCard, readImportedBotGroupRuntimeFailureCode,
@@ -93,7 +93,7 @@ export const bodyBlocks = (m: Message) => m.content.filter(b => !readBotGroupPro
   && !(m.author.kind === 'bot' && (readBotGroupTaskCard(b) || readBotGroupLiveTaskCard(b))));
 const contentText = (m: Message, forModel: boolean) => m.deleted ? '（消息已删除）' : forModel && readBotGroupCapabilityNotice(m) ? '' : readImportedBotGroupRuntimeFailureCode(m) ? '' : bodyBlocks(m)
   .flatMap(b => b.type !== 'media' ? [b.text ?? b.fallback ?? ''] : forModel ? [b.text ?? b.fallback ?? `[附件: ${b.caption ?? '文件'}]`] : []).join('\n');
-export const bodyText = (m: Message) => readBotGroupThreadShareCard(m) ? '' : contentText(m, true);
+export const bodyText = (m: Message) => readBotGroupThreadShareCard(m) || botGroupToolApprovalView(m, '') ? '' : contentText(m, true);
 export const titleWords = (m?: Message) => m && !m.deleted && m.origin !== 'system'
   ? m.content.filter(block => block.type === 'text').map(block => block.text).join(' ').trim() : '';
 
@@ -139,6 +139,7 @@ export function chatGroupCapabilities(me: ChatMe): GroupCapabilities {
     supportsPersonalMentionHistory: caps?.personalMentionHistory === 1, independentReplies: caps?.independentReplies === 1,
     groupAssistant: groupAssistantId(me) !== null, supportsPublicAddress: caps?.groupPublicAddress === 1,
     supportsGroupThreadIndex: caps?.groupThreadIndex === 1,
+    supportsToolApproval: (caps as { groupToolApproval?: number } | undefined)?.groupToolApproval === 1,
   };
 }
 
@@ -162,10 +163,12 @@ interface GroupCapabilities {
   groupAssistant: boolean;
   supportsPublicAddress: boolean;
   supportsGroupThreadIndex?: boolean;
+  supportsToolApproval?: boolean;
 }
 
 export function createChatGroupProjection(ports: {
   selfId(): string;
+  toolApprovalCards?(): boolean;
   assistantActorId(): string | null;
   selfDeviceId(): string | null;
   canChooseAssistantComputer(): boolean;
@@ -244,7 +247,8 @@ export function createChatGroupProjection(ports: {
     const task = m.deleted || planCard ? null : taskCardOf(m);
     const liveTask = m.deleted || planCard ? null : liveTaskCardOf(m);
     const process = !m.deleted && m.author.kind === 'bot' ? m.content.map(readBotGroupProcessCard).find(Boolean) : null;
-    return { id: m.id, maskAttribution: m.maskAttribution, sequence: Number(m.seq), serverSequence: m.seq, deleted: m.deleted, kind: capabilityNoticeCode ? 'notice' : planCard ? 'plan' : 'message', ...(capabilityNoticeCode ? { capabilityNoticeCode } : {}), authorKind: legacy?.authorKind === 'system' ? 'system' : m.author.kind === 'human' ? 'user' : 'bot',
+    const toolApproval = ports.toolApprovalCards?.() ? botGroupToolApprovalView(m, selfId) : undefined;
+    return { id: m.id, maskAttribution: m.maskAttribution, sequence: Number(m.seq), serverSequence: m.seq, deleted: m.deleted, kind: capabilityNoticeCode ? 'notice' : planCard ? 'plan' : 'message', ...(capabilityNoticeCode ? { capabilityNoticeCode } : {}), ...(toolApproval ? { toolApproval } : {}), authorKind: legacy?.authorKind === 'system' ? 'system' : m.author.kind === 'human' ? 'user' : 'bot',
       isSelf: m.authorId === selfId, threadRootId: m.threadRootId, replyCount: m.replyCount ?? 0, reactions: m.reactions ?? [], ...(quote ? { quote } : {}), ...(task ? { task } : {}), ...(process ? { process } : {}),
       ...(liveTask ? { liveTask: { ...liveTask, ...(member?.ownerActorId === selfId || (member && isAssistant(member) && m.actingFor?.actorId === selfId) ? { openable: true } : {}),
         ...(!liveTask.deviceId || liveTask.deviceId === selfDeviceId ? { here: true } : {}) } } : {}),
@@ -393,6 +397,7 @@ export const groupActionInput = z.discriminatedUnion('type', [
   z.object({ type: z.literal('read'), messageId: chatId, conversationKind: z.literal('direct').optional(), failureReadAt: z.number().int().nonnegative().optional() }).strict(),
   z.object({ type: z.literal('assistantDevice'), deviceId: z.string().min(1).max(200) }).strict(),
   z.object({ type: z.literal('cancelAssistantDeviceWait'), executionId: chatId }).strict(),
+  z.object({ type: z.literal('toolApproval'), messageId: chatId, decision: z.enum(['allow', 'deny']) }).strict(),
   z.object({ type: z.literal('notifications'), mode: z.enum(['all', 'mentions', 'none']) }).strict(),
   z.object({ type: z.literal('update'), name: z.string().trim().min(1).max(BOT_GROUP_NAME_MAX_CHARS),
     topic: z.string().max(250), description: z.string().max(2000), responseMode: z.enum(['all', 'mentioned']).optional(),
@@ -416,7 +421,7 @@ export const groupActionInput = z.discriminatedUnion('type', [
 ]);
 
 type GroupAction = Exclude<z.infer<typeof groupActionInput>,
-  { type: 'assistantDevice' | 'cancelAssistantDeviceWait' | 'avatar' | 'hide' | 'retryAttachment' }>;
+  { type: 'assistantDevice' | 'cancelAssistantDeviceWait' | 'toolApproval' | 'avatar' | 'hide' | 'retryAttachment' }>;
 type GroupUpdate = z.infer<typeof groupUpdateInput>;
 type ManageCapabilities = Pick<GroupCapabilities, 'supportsDissolve' | 'supportsNotificationSettings' |
   'supportsMemberInvites' | 'supportsMemberMentionAll' | 'supportsMentionAudiences' | 'groupAssistant'>;

@@ -14155,7 +14155,43 @@
           "ATTACHMENTS_DOWNLOAD_FAILED_AND_LIMIT_REACHED": "Alguns anexos não foram entregues a {{name}} devido a uma falha no download e ao limite de anexos. Reenvie os anexos necessários para este pedido.",
           "GROUP_ASSISTANT_UNAVAILABLE": "{{name}}, conecte seu Cindy para que o Cindy possa trabalhar por você (nenhum Cindy seu está online agora).",
           "GROUP_ASSISTANT_DEVICE_REQUIRED": "{{name}}, escolha um computador para este grupo para continuar a solicitação.",
-          "GROUP_ASSISTANT_DEVICE_OFFLINE": "O computador que {{name}} escolheu para este grupo está offline."
+          "GROUP_ASSISTANT_DEVICE_OFFLINE": "O computador que {{name}} escolheu para este grupo está offline.",
+          "TOOL_APPROVAL_OWNER_TIMEOUT": "{{name}} precisava da aprovação de quem o configurou e não teve resposta em 10 minutos, então a ação foi recusada."
+        }
+      },
+      "toolApproval": {
+        "kind": {
+          "command": "Executar um comando",
+          "read": "Ler arquivos",
+          "edit": "Editar arquivos",
+          "web": "Abrir uma página da web"
+        },
+        "fallback": "{{title}} precisa de aprovação: {{preview}}",
+        "answer": {
+          "allow": "Aprovar",
+          "deny": "Recusar"
+        },
+        "askMine": "{{title}}: precisa da sua aprovação",
+        "askOther": "{{title}}: aguardando {{name}}",
+        "allow": "Aprovar",
+        "deny": "Recusar",
+        "expiresHint": "Recusado automaticamente se não houver resposta em 10 minutos",
+        "status": {
+          "waiting": "Aguardando {{name}}",
+          "expired": "Sem resposta a tempo, recusado automaticamente",
+          "cancelled": "Cancelado",
+          "allowed": {
+            "requester": "Aprovado por {{name}}",
+            "owner": "Aprovado por quem configurou este amigo"
+          },
+          "denied": {
+            "requester": "Recusado por {{name}}",
+            "owner": "Recusado por quem configurou este amigo"
+          }
+        },
+        "answered": {
+          "allow": "Aprovado",
+          "deny": "Recusado"
         }
       },
       "settings": {
@@ -14689,6 +14725,28 @@
               "sameAsOwnerTitle": "Same access as me",
               "sameAsOwnerHint": "Requests from allowed group members run with {{name}}'s own permission tier, just like your own requests.",
               "sameAsOwnerWarning": "Warning: allowed group members can make {{name}} run commands or edit files on this computer according to its own permission tier."
+            },
+            "toolMembers": {
+              "label": "Quem pode fazer {{name}} usar ferramentas",
+              "allTitle": "Todos que podem perguntar",
+              "allHint": "Todos os membros que podem perguntar recebem a permissão acima.",
+              "selectedTitle": "Somente as pessoas que eu escolher",
+              "selectedHint": "Somente os membros marcados abaixo usam ferramentas quando mencionam {{name}} com @; os demais continuam podendo conversar. Com “{{same}}”, eles também podem pedir que {{name}} inicie tarefas, publique em grupos e chame outros amigos.",
+              "delegateConfirm": {
+                "title": "Dar a {{member}} o mesmo acesso que você?",
+                "description": "Quando {{member}} mencionar {{name}} com @ neste grupo, {{name}} será executado com o próprio nível de permissão neste computador e poderá iniciar tarefas, publicar mensagens no grupo e chamar outros amigos para essa pessoa. Aprovações e logins continuam chegando para você. Desmarque a qualquer momento para revogar."
+              },
+              "selfApprove": {
+                "label": "Pode aprovar os próprios pedidos de ferramentas",
+                "hint": "Quando um membro marcado menciona {{name}} aqui, ele aprova no grupo leituras e edições dentro do projeto, comandos comuns e leitura de páginas web. Excluir, enviar para outras pessoas, mudar permissões, qualquer coisa fora do projeto, senhas e avisos de administrador continuam vindo para você.",
+                "confirmTitle": "Deixar {{member}} aprovar os próprios pedidos de ferramentas?",
+                "confirmDescription": "Nas rodadas iniciadas por {{member}}, os pedidos de rotina de {{name}} vão para essa pessoa no grupo em vez de para você, sem passar do nível de permissão atual. Cada aprovação fica registrada neste computador. Desmarque quando quiser para revogar.",
+                "recordsTitle": "Aprovações feitas por membros",
+                "record": {
+                  "allow": "{{time}} {{member}} aprovou {{tool}}: {{detail}}",
+                  "deny": "{{time}} {{member}} recusou {{tool}}: {{detail}}"
+                }
+              }
             },
             "permissionConfirm": {
               "confirm": "Confirm",

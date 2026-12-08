@@ -204,7 +204,43 @@
       "ATTACHMENTS_DOWNLOAD_FAILED_AND_LIMIT_REACHED": "ダウンロードの失敗と添付数の上限により、一部の添付ファイルを {{name}} に渡せませんでした。今回必要なファイルを再送してください。",
       "GROUP_ASSISTANT_UNAVAILABLE": "{{name}} さん、Cindy に代わりに作業してもらうには、あなたの Cindy を接続してください（現在オンラインの Cindy がありません）。",
       "GROUP_ASSISTANT_DEVICE_REQUIRED": "{{name}}さん、このグループで使うコンピュータを選ぶと、この依頼を続行できます。",
-      "GROUP_ASSISTANT_DEVICE_OFFLINE": "{{name}}さんがこのグループで選んだコンピュータはオフラインです。"
+      "GROUP_ASSISTANT_DEVICE_OFFLINE": "{{name}}さんがこのグループで選んだコンピュータはオフラインです。",
+      "TOOL_APPROVAL_OWNER_TIMEOUT": "{{name}} は設定した人の承認が必要でしたが、10 分以内に応答がなかったため拒否しました。"
+    }
+  },
+  "toolApproval": {
+    "kind": {
+      "command": "コマンドを実行",
+      "read": "ファイルを読む",
+      "edit": "ファイルを変更",
+      "web": "ウェブページを開く"
+    },
+    "fallback": "{{title}}の承認待ち：{{preview}}",
+    "answer": {
+      "allow": "承認",
+      "deny": "拒否"
+    },
+    "askMine": "{{title}}：あなたの承認が必要です",
+    "askOther": "{{title}}：{{name}} の承認待ち",
+    "allow": "承認",
+    "deny": "拒否",
+    "expiresHint": "10 分以内に応答がなければ自動的に拒否されます",
+    "status": {
+      "waiting": "{{name}} の承認待ち",
+      "expired": "時間内に応答がなく、自動的に拒否しました",
+      "cancelled": "取り消し済み",
+      "allowed": {
+        "requester": "{{name}} が承認しました",
+        "owner": "この仲間を設定した人が承認しました"
+      },
+      "denied": {
+        "requester": "{{name}} が拒否しました",
+        "owner": "この仲間を設定した人が拒否しました"
+      }
+    },
+    "answered": {
+      "allow": "承認しました",
+      "deny": "拒否しました"
     }
   },
   "plan": {

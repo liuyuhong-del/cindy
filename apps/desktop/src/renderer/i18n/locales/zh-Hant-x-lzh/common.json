@@ -13962,7 +13962,43 @@
           "ATTACHMENTS_DOWNLOAD_FAILED_AND_LIMIT_REACHED": "部分附件下載失敗，另一些超出本輪數量上限，未能交給 {{name}}。請分批重新傳送需要的附件。",
           "GROUP_ASSISTANT_UNAVAILABLE": "{{name}}，連君之 Cindy，而後 Cindy 可代君行事（君之電腦今無在線之 Cindy）。",
           "GROUP_ASSISTANT_DEVICE_REQUIRED": "{{name}}，請擇本群執行之機，既擇即續此事。",
-          "GROUP_ASSISTANT_DEVICE_OFFLINE": "{{name}} 於本群所擇之機已離線。"
+          "GROUP_ASSISTANT_DEVICE_OFFLINE": "{{name}} 於本群所擇之機已離線。",
+          "TOOL_APPROVAL_OWNER_TIMEOUT": "{{name}} 有一事待設之者準之，十分鐘無應，已自駁。"
+        }
+      },
+      "toolApproval": {
+        "kind": {
+          "command": "行令",
+          "read": "閱卷",
+          "edit": "改卷",
+          "web": "觀網頁"
+        },
+        "fallback": "{{title}}，待準：{{preview}}",
+        "answer": {
+          "allow": "準",
+          "deny": "駁"
+        },
+        "askMine": "{{title}}，待汝準之",
+        "askOther": "{{title}}，待 {{name}} 準之",
+        "allow": "準",
+        "deny": "駁",
+        "expiresHint": "十分鐘不準，則自駁之",
+        "status": {
+          "waiting": "待 {{name}} 準之",
+          "expired": "逾時未準，已自駁",
+          "cancelled": "已罷",
+          "allowed": {
+            "requester": "{{name}} 已準",
+            "owner": "設此同伴者已準"
+          },
+          "denied": {
+            "requester": "{{name}} 已駁",
+            "owner": "設此同伴者已駁"
+          }
+        },
+        "answered": {
+          "allow": "已準",
+          "deny": "已駁"
         }
       },
       "settings": {
@@ -14490,6 +14526,28 @@
               "sameAsOwnerTitle": "所有群成員都和我一樣",
               "sameAsOwnerHint": "允許提問的群成員皆按 {{name}} 自身的權限檔執行，與你本人提問相同。",
               "sameAsOwnerWarning": "注意：開啟後，允許提問的群成員都能讓 {{name}} 依自身權限在這台電腦上讀寫檔案或執行指令。"
+            },
+            "toolMembers": {
+              "label": "孰可令 {{name}} 用器",
+              "allTitle": "凡可問之群眾",
+              "allHint": "凡可問之群眾，皆依上之權用器。",
+              "selectedTitle": "唯吾所擇之人",
+              "selectedHint": "唯下所勾之群眾 @ {{name}} 時可用器，餘者仍止於言談。若擇「{{same}}」，所勾之人亦可令 {{name}} 立新差事、發群訊、召他同伴。",
+              "delegateConfirm": {
+                "title": "令 {{member}} 與汝同權乎？",
+                "description": "{{member}} 於本群 @ {{name}} 時，{{name}} 依其本權於此機行事，並可代立新差事、發群訊、召他同伴。凡需准允或登錄者，仍由汝定。隨時去勾即可收回。"
+              },
+              "selfApprove": {
+                "label": "可自準用器之請",
+                "hint": "所勾之人於群中 @ {{name}} 時，項目內之讀寫、常令、觀網頁，由其於群中自準。刪毀、外發、改權、項目外之事、密碼及管理之準，仍由汝定。",
+                "confirmTitle": "令 {{member}} 自準用器之請乎？",
+                "confirmDescription": "{{member}} 所起之輪，{{name}} 常事之請發於群中由其準之，不復呈汝；所準不逾今之權。每準皆錄於此機，隨時去勾即可收回。",
+                "recordsTitle": "群眾自準之錄",
+                "record": {
+                  "allow": "{{time}} {{member}} 準 {{tool}}：{{detail}}",
+                  "deny": "{{time}} {{member}} 駁 {{tool}}：{{detail}}"
+                }
+              }
             },
             "permissionConfirm": {
               "confirm": "確認開啟",

@@ -204,7 +204,43 @@
       "ATTACHMENTS_DOWNLOAD_FAILED_AND_LIMIT_REACHED": "Sebagian lampiran tidak terkirim ke {{name}} karena gagal diunduh dan batas lampiran. Kirim ulang lampiran yang diperlukan untuk permintaan ini.",
       "GROUP_ASSISTANT_UNAVAILABLE": "{{name}}, sambungkan Cindy-mu agar Cindy bisa bekerja untukmu (saat ini belum ada Cindy yang online di komputermu).",
       "GROUP_ASSISTANT_DEVICE_REQUIRED": "Pilih komputer yang harus menangani permintaan ini untuk {{name}}.",
-      "GROUP_ASSISTANT_DEVICE_OFFLINE": "Komputer yang dipilih {{name}} untuk grup ini sedang offline."
+      "GROUP_ASSISTANT_DEVICE_OFFLINE": "Komputer yang dipilih {{name}} untuk grup ini sedang offline.",
+      "TOOL_APPROVAL_OWNER_TIMEOUT": "{{name}} perlu persetujuan dari orang yang menyiapkannya dan tidak mendapat jawaban dalam 10 menit, jadi tindakan ditolak."
+    }
+  },
+  "toolApproval": {
+    "kind": {
+      "command": "Menjalankan perintah",
+      "read": "Membaca file",
+      "edit": "Mengubah file",
+      "web": "Membuka halaman web"
+    },
+    "fallback": "{{title}} perlu persetujuan: {{preview}}",
+    "answer": {
+      "allow": "Setujui",
+      "deny": "Tolak"
+    },
+    "askMine": "{{title}}: perlu persetujuanmu",
+    "askOther": "{{title}}: menunggu {{name}}",
+    "allow": "Setujui",
+    "deny": "Tolak",
+    "expiresHint": "Ditolak otomatis jika tidak dijawab dalam 10 menit",
+    "status": {
+      "waiting": "Menunggu {{name}}",
+      "expired": "Tidak dijawab tepat waktu, ditolak otomatis",
+      "cancelled": "Dibatalkan",
+      "allowed": {
+        "requester": "Disetujui oleh {{name}}",
+        "owner": "Disetujui oleh orang yang menyiapkan rekan ini"
+      },
+      "denied": {
+        "requester": "Ditolak oleh {{name}}",
+        "owner": "Ditolak oleh orang yang menyiapkan rekan ini"
+      }
+    },
+    "answered": {
+      "allow": "Disetujui",
+      "deny": "Ditolak"
     }
   },
   "plan": {

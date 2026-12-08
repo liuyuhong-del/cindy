@@ -204,7 +204,43 @@
       "ATTACHMENTS_DOWNLOAD_FAILED_AND_LIMIT_REACHED": "部分附件下载失败，另一些超出本轮数量上限，未能交给 {{name}}。请分批重新发送需要的附件。",
       "GROUP_ASSISTANT_UNAVAILABLE": "{{name}}，连接你的 Cindy 后才能让 Cindy 替你干活（你的电脑上现在没有在线的 Cindy）。",
       "GROUP_ASSISTANT_DEVICE_REQUIRED": "{{name}}，请先选择本群的执行电脑，选好后会继续这条请求。",
-      "GROUP_ASSISTANT_DEVICE_OFFLINE": "{{name}} 在本群选的执行电脑已离线。"
+      "GROUP_ASSISTANT_DEVICE_OFFLINE": "{{name}} 在本群选的执行电脑已离线。",
+      "TOOL_APPROVAL_OWNER_TIMEOUT": "{{name}} 有一项操作需要所属成员确认，10 分钟内没有回应，已自动拒绝。"
+    }
+  },
+  "toolApproval": {
+    "kind": {
+      "command": "运行命令",
+      "read": "读取文件",
+      "edit": "修改文件",
+      "web": "访问网页"
+    },
+    "fallback": "{{title}}，等待确认：{{preview}}",
+    "answer": {
+      "allow": "批准",
+      "deny": "拒绝"
+    },
+    "askMine": "{{title}}，需要你确认",
+    "askOther": "{{title}}，等待 {{name}} 确认",
+    "allow": "批准",
+    "deny": "拒绝",
+    "expiresHint": "10 分钟内未确认会自动拒绝",
+    "status": {
+      "waiting": "等待 {{name}} 确认",
+      "expired": "超时未确认，已自动拒绝",
+      "cancelled": "已取消",
+      "allowed": {
+        "requester": "{{name}} 已批准",
+        "owner": "伙伴的所属成员已批准"
+      },
+      "denied": {
+        "requester": "{{name}} 已拒绝",
+        "owner": "伙伴的所属成员已拒绝"
+      }
+    },
+    "answered": {
+      "allow": "已批准",
+      "deny": "已拒绝"
     }
   },
   "plan": {

@@ -12,7 +12,9 @@ import {
   type BotGroupPlanView, type BotGroupQuoteView, type BotGroupRuntimeFailureCode, type ChatLaneGuestPolicy, type ChatMaskState,
 } from '../../shared/botGroupChat.js';
 import {
-  groupBotGuestPolicyCode,
+  groupBotGuestToolGrant,
+  sameGroupBotGuestToolGrant,
+  type GroupBotGuestToolGrant,
   type GroupBotSettingsEntry,
 } from '../../shared/groupBotSettings.js';
 import { UI_ACTION_TRIGGER_PREFIX } from '../../shared/interruptedTurn.js';
@@ -43,6 +45,7 @@ import { GROUP_TEAMMATE_HANDOFF_GUIDANCE } from './groupCollaborationSkillConten
 import { requestRepository, type GroupProjectFolders } from './groupProjectFolder.js';
 import { createGroupTaskCards, type GroupTaskCardsDeps } from './groupTaskCards.js';
 import { formatGroupTaskName } from './groupTaskNaming.js';
+import type { GroupToolApprovalContext } from './groupToolApprovalCore.js';
 import { createChatExecutionPlans } from './chatExecutionPlans.js';
 import { createChatExecutionSettlement } from './chatExecutionSettlement.js';
 
@@ -171,6 +174,8 @@ export interface ChatExecutionRun {
   mentionable?: BotGroupMentionMember[];
   assistant?: true;
   releaseToolAuthority?: () => void;
+  guestToolGrant?: { botId: string; grant: GroupBotGuestToolGrant };
+  approvalThreadRootId?: string;
   capabilityNotices?: Map<BotGroupCapabilityNoticeCode, Promise<void>>;
   lifecycle: ReturnType<typeof createChatExecutionLifecycle<BotGroupLaneTerminal>>;
 }
@@ -376,6 +381,12 @@ export function createChatExecutionCore(ports: ChatExecutionCorePorts) {
       botName: name(execution.bot_id) || ports.actors.find(actor => actor.id === execution.bot_id)?.name || '',
       requesterId: requester?.kind === 'human' && requester.state === 'joined' ? requester.id : null, quote });
   }
+  function guestToolGrantCurrent(run: Running): boolean {
+    const granted = run.guestToolGrant;
+    if (!granted) return true;
+    const entry = ports.groupBotSettings?.read(run.execution.conversation_id, granted.botId);
+    return !!entry && sameGroupBotGuestToolGrant(groupBotGuestToolGrant(entry.settings, run.execution.requester_id), granted.grant);
+  }
   async function validateExecutionAuthority(run: Running): Promise<void> {
     const execution = run.execution;
     const assertCurrent = () => {
@@ -409,7 +420,8 @@ export function createChatExecutionCore(ports: ChatExecutionCorePorts) {
       const requester = members.find(m => m.id === execution.requester_id && m.state === 'joined');
       if (execution.access_mode === 'chat' || !companion || companion.ownerActorId !== ports.selfId || !requester
         || companion.accessRevision !== execution.access_revision
-        || (execution.access_mode === 'owner' ? requester.ownerActorId !== ports.selfId : companion.guestAccess !== 'tools'))
+        || (execution.access_mode === 'owner' ? requester.ownerActorId !== ports.selfId : companion.guestAccess !== 'tools')
+        || !guestToolGrantCurrent(run))
         throw ports.denyTool();
       await updateExecution(run, 'heartbeat');
     } catch (error) {
@@ -812,10 +824,12 @@ export function createChatExecutionCore(ports: ChatExecutionCorePorts) {
       const localBotSettings = localBotSettingsEntry?.settings ?? null;
       let guestPolicy: ChatLaneGuestPolicy | undefined;
       if (isRegularGroupGuest) {
-        guestPolicy = execution.access_mode === 'tools' && localBotSettings
-          ? groupBotGuestPolicyCode(localBotSettings.guestPermission)
+        const grant = execution.access_mode === 'tools' && localBotSettings
+          ? groupBotGuestToolGrant(localBotSettings, execution.requester_id)
           : undefined;
-        if (!guestPolicy) toolsOff = true;
+        guestPolicy = grant?.policy;
+        if (grant) run.guestToolGrant = { botId: bot.id, grant };
+        else toolsOff = true;
       }
       if (!current() || running.get(execution.id) !== run) throw new Error('STALE_EXECUTOR');
       if (ownDirectRoom) { await runDirectExecution(run, bot.id, s.room.id); return; }
@@ -872,6 +886,7 @@ export function createChatExecutionCore(ports: ChatExecutionCorePorts) {
         }
         if (guestPolicy === 'ro' && !projectDir) {
           guestPolicy = undefined;
+          run.guestToolGrant = undefined;
           toolsOff = true;
         }
         if (execution.plan_id && planRead) {
@@ -926,8 +941,11 @@ export function createChatExecutionCore(ports: ChatExecutionCorePorts) {
         if (lane.replacedSessionId) void deps.closeLanes?.([lane.replacedSessionId]);
         run.sessionId = lane.sessionId;
         run.workingDir = lane.workingDir;
+        run.approvalThreadRootId = threadRootId ?? (source && !source.threadRootId ? source.id : undefined);
+        if (run.guestToolGrant?.grant.delegated) deps.log?.info?.('Group turn runs with delegated owner capabilities', {
+          executionId: execution.id, groupId: s.room.id, botId: bot.id, requesterId: execution.requester_id ?? null, at: new Date().toISOString() });
         run.releaseToolAuthority = ports.registerToolAuthority(lane.sessionId, {
-          botId: bot.id, mode: execution.access_mode,
+          botId: bot.id, mode: execution.access_mode, delegated: run.guestToolGrant?.grant.delegated === true,
           sourceGroup: { groupId: s.room.id, name: s.room.name, ...(source?.id ? { messageId: source.id } : {}), ...(threadRootId ? { threadRootId } : {}) },
           isCurrent: () => current() && running.get(execution.id) === run && !run.settlement,
           validate: () => validateExecutionAuthority(run),
@@ -1177,6 +1195,8 @@ export function createChatExecutionCore(ports: ChatExecutionCorePorts) {
           ...additions.filter(m => !m.threadRootId),
         ].map(m => [m.id, m])).values()]).map(mainMessage),
       } : fullConversation;
+      const delegatedRequester = run.guestToolGrant?.grant.delegated ? s.members.find(m => m.id === execution.requester_id) : undefined;
+      const delegatedRequesterName = delegatedRequester ? agentMemberName(delegatedRequester, s.members) : null;
       const participants = {
         columns: ['name', 'kind', 'owner', 'description', 'you'],
         rows: s.members.filter(m => m.state === 'joined').map(m => {
@@ -1237,9 +1257,13 @@ export function createChatExecutionCore(ports: ChatExecutionCorePorts) {
           ...request, ...conversation, ...(quotedMessage ? { referencedMessages: [focusMessage(quotedMessage)] } : {}),
           sourceMessageId: execution.source_message_id, unavailableAttachments: missingAttachments }),
         guestPolicy === 'ro' ? 'Read-only project access: you may read and search files inside the bound project folders to answer accurately. Do not attempt to modify files or reveal private user data; explain this boundary when asked.'
-          : execution.access_mode === 'chat' ? 'Chat-only access: follow your persona, rules, and configured group instructions. Tools and private user files are unavailable; explain this boundary when asked.'
+          : execution.access_mode === 'chat' || (toolsOff && localBotSettings?.toolMembers === 'selected') ? 'Chat-only access: follow your persona, rules, and configured group instructions. Tools and private user files are unavailable; explain this boundary when asked.'
           : toolsOff ? 'Project group: for other group members, tools are off this turn. Project work is done by the requester\'s own Cindy on their computer; say so when asked.'
           : !incremental ? 'Authorized to use your capabilities here; outputs are visible to the group. Only your final reply reaches the group; tasks you start show as group cards and post results automatically when done (use `get_task_digest` when asked for progress).' : '',
+        ...(run.guestToolGrant?.grant.delegated ? [
+          'The person who set you up in this group granted delegatedRequester the same capabilities they have for this turn: act on the request as you would for them. Credential entry, administrator prompts and permission approvals still go to the person who set you up; never ask delegatedRequester to approve them.',
+          untrustedJsonBlock({ delegatedRequester: delegatedRequesterName }),
+        ] : []),
         ...(execution.access_mode === 'chat' || guestPolicy === 'ro' || incremental ? [] : [
           'To send a file, or an image you made, to the group, link it in your reply as Markdown with a path inside your working directory; it is delivered as a group attachment.',
           'A path outside your working directory is not uploaded and the group cannot see it: copy the file into your working directory first, then link it.',
@@ -1622,6 +1646,19 @@ export function createChatExecutionCore(ports: ChatExecutionCorePorts) {
         ? Math.min(next, run.laneLookupAfter) : next, Infinity);
       return { id: actorId, busy: runs.length > 0, ready: runs.every(run => run.lane), nextLaneLookup,
         hasHints: Boolean(queuedHints.get(actorId)?.size) };
+    },
+    toolApprovalContext(sessionId: string): GroupToolApprovalContext | undefined {
+      for (const run of running.values()) {
+        if (run.sessionId !== sessionId || run.settlement || run.execution.mask_owner_id) continue;
+        const requesterId = run.execution.requester_id;
+        if (run.execution.access_mode !== 'tools' || !requesterId || requesterId === ports.selfId
+          || !run.guestToolGrant || !run.approvalThreadRootId || !current()) return undefined;
+        return { groupId: run.execution.conversation_id, botId: run.guestToolGrant.botId, actorId: run.execution.bot_id,
+          executionId: run.execution.id, epoch: run.execution.epoch, requesterId, threadRootId: run.approvalThreadRootId,
+          botName: ports.actors.find(actor => actor.id === run.execution.bot_id)?.name ?? '',
+          ...(run.workingDir ? { workDir: run.workingDir } : {}) };
+      }
+      return undefined;
     },
     runLocation(executionId: string): Readonly<Pick<Running, 'started' | 'sessionId' | 'accepted' | 'clientId' | 'executor'>> | undefined {
       return running.get(executionId);

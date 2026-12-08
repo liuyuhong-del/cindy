@@ -28,8 +28,11 @@ import {
   GROUP_BOT_IDLE_LIMIT_MIN,
   GROUP_BOT_SYSTEM_PROMPT_MAX_CHARS,
   groupBotGuestPolicyCode,
+  groupBotGuestToolGrant,
   groupBotNeedsServerToolsGrant,
+  groupBotRequesterMayApprove,
   normalizeGroupBotSettings,
+  sameGroupBotGuestToolGrant,
 } from '../../../shared/groupBotSettings';
 
 const GROUP_ID = '11111111-1111-4111-8111-111111111111';
@@ -137,5 +140,64 @@ describe('groupBotSettingsStore', () => {
     expect(groupBotNeedsServerToolsGrant('read-only-project')).toBe(true);
     expect(groupBotNeedsServerToolsGrant('auto')).toBe(true);
     expect(groupBotNeedsServerToolsGrant('same-as-owner')).toBe(true);
+  });
+
+  it('keeps tool access for everyone who may ask until the user picks members', () => {
+    const legacy = normalizeGroupBotSettings({ guestPermission: 'auto' });
+    expect(legacy).toMatchObject({ toolMembers: 'all', toolMemberIds: [] });
+    expect(groupBotGuestToolGrant(legacy, 'anyone')).toEqual({ policy: 'auto', delegated: false });
+    expect(groupBotGuestToolGrant(normalizeGroupBotSettings({ guestPermission: 'same-as-owner' }), 'anyone'))
+      .toEqual({ policy: 'full', delegated: false });
+    expect(normalizeGroupBotSettings({ toolMembers: 'everyone' as never, toolMemberIds: ['a', 'a', ' ', 7 as never] }))
+      .toMatchObject({ toolMembers: 'all', toolMemberIds: ['a'] });
+  });
+
+  it.each([
+    { permission: 'chat', requester: 'granted', expected: undefined },
+    { permission: 'read-only-project', requester: 'granted', expected: { policy: 'ro', delegated: false } },
+    { permission: 'auto', requester: 'granted', expected: { policy: 'auto', delegated: false } },
+    { permission: 'same-as-owner', requester: 'granted', expected: { policy: 'full', delegated: true } },
+    { permission: 'same-as-owner', requester: 'other', expected: undefined },
+    { permission: 'auto', requester: undefined, expected: undefined },
+  ] as const)('grants $permission tools to $requester only when picked by the user', ({ permission, requester, expected }) => {
+    const settings = normalizeGroupBotSettings({ guestPermission: permission, toolMembers: 'selected', toolMemberIds: ['granted'] });
+    expect(groupBotGuestToolGrant(settings, requester)).toEqual(expected);
+  });
+
+  it('persists picked tool members and revokes them on uncheck', () => {
+    const granted = saveGroupBotSettingsPatch(GROUP_ID, BOT_ID, {
+      guestPermission: 'same-as-owner', toolMembers: 'selected', toolMemberIds: ['u1', ' u1 ', 'u2'],
+    });
+    expect(granted.settings).toMatchObject({ toolMembers: 'selected', toolMemberIds: ['u1', 'u2'] });
+    const before = groupBotGuestToolGrant(readGroupBotSettingsEntry(GROUP_ID, BOT_ID).settings, 'u1');
+    saveGroupBotSettingsPatch(GROUP_ID, BOT_ID, { toolMemberIds: ['u2'] });
+    const after = groupBotGuestToolGrant(readGroupBotSettingsEntry(GROUP_ID, BOT_ID).settings, 'u1');
+    expect(before).toEqual({ policy: 'full', delegated: true });
+    expect(after).toBeUndefined();
+    expect(sameGroupBotGuestToolGrant(before, after)).toBe(false);
+    expect(sameGroupBotGuestToolGrant(before, { policy: 'full', delegated: false })).toBe(false);
+    expect(sameGroupBotGuestToolGrant(before, { policy: 'full', delegated: true })).toBe(true);
+  });
+
+  it('lets only picked tool members approve their own requests, off by default', () => {
+    expect(DEFAULT_GROUP_BOT_SETTINGS.toolSelfApproveIds).toEqual([]);
+    const settings = normalizeGroupBotSettings({ guestPermission: 'auto', toolMembers: 'selected',
+      toolMemberIds: ['u1', 'u2'], toolSelfApproveIds: ['u1', ' u1 ', 'u3', 7 as never] });
+    expect(settings.toolSelfApproveIds).toEqual(['u1']);
+    expect(groupBotRequesterMayApprove(settings, 'u1')).toBe(true);
+    expect(groupBotRequesterMayApprove(settings, 'u2')).toBe(false);
+    expect(groupBotRequesterMayApprove(settings, 'u3')).toBe(false);
+    expect(groupBotRequesterMayApprove(settings, undefined)).toBe(false);
+    expect(normalizeGroupBotSettings({ ...settings, toolMembers: 'all' }).toolSelfApproveIds).toEqual([]);
+    expect(groupBotRequesterMayApprove(normalizeGroupBotSettings({ ...settings, guestPermission: 'chat' }), 'u1')).toBe(false);
+  });
+
+  it('drops the approval right when the member loses tool access', () => {
+    saveGroupBotSettingsPatch(GROUP_ID, BOT_ID, { guestPermission: 'auto', toolMembers: 'selected', toolMemberIds: ['u1'], toolSelfApproveIds: ['u1'] });
+    expect(groupBotRequesterMayApprove(readGroupBotSettingsEntry(GROUP_ID, BOT_ID).settings, 'u1')).toBe(true);
+    saveGroupBotSettingsPatch(GROUP_ID, BOT_ID, { toolMemberIds: [] });
+    const after = readGroupBotSettingsEntry(GROUP_ID, BOT_ID).settings;
+    expect(after.toolSelfApproveIds).toEqual([]);
+    expect(groupBotRequesterMayApprove(after, 'u1')).toBe(false);
   });
 });

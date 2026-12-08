@@ -24,7 +24,7 @@ import type { RoomExecution } from '../../../desktop/src/main/maker-ipc/chatExec
 import { RequestNotSentError } from '../../../desktop/src/main/serverApiClient.js';
 import { throwIpcError } from '../../../desktop/src/main/utils/ipcValidate.js';
 import { isIpcError } from '../../../desktop/src/shared/ipc-errors.js';
-import { botGroupStopRunEpoch, readBotGroupThreadShareCard, type BotGroupDetail } from '@cindy/maker-shared/botGroupChat';
+import { botGroupStopRunEpoch, buildBotGroupToolApprovalDecision, readBotGroupThreadShareCard, readBotGroupToolApprovalRequest, type BotGroupDetail } from '@cindy/maker-shared/botGroupChat';
 import { botGroupListMessage } from '@cindy/maker-shared/botGroupPresentation';
 import { createConversationListState } from '@cindy/maker-shared/chatConversationList';
 import { teammateChatActivity } from '@cindy/maker-shared/teammate-status';
@@ -85,6 +85,7 @@ export interface HostGroupEntryPorts {
   profileHoldGeneration(): number;
   profileHeld(): boolean;
   untitledAttachment?(): string;
+  toolApprovalAnswer?(decision: 'allow' | 'deny'): string;
   changed?(groupId: string): void;
   endpoint?(): string | null | undefined;
   token?(): string | null;
@@ -261,6 +262,7 @@ export function createHostGroupEntry(ports: HostGroupEntryPorts) {
     const projection = createChatGroupProjection({
       selfId: () => self, selfDeviceId: () => selfDeviceId, assistantActorId: () => assistant,
       canChooseAssistantComputer: () => me.capabilities?.groupAssistantDevice === 1, botId,
+      toolApprovalCards: () => capabilities.supportsToolApproval === true,
       localBot: actorId => profiles.get(botId(actorId) ?? ''),
       actorHome: actorId => directory.get(actorId)?.homeDeviceId,
       attachmentName: block => chatAttachmentName(block, ports.untitledAttachment ?? (() => 'Attachment')),
@@ -676,6 +678,22 @@ export function createHostGroupEntry(ports: HostGroupEntryPorts) {
             await operations.manage(id, action);
             emitChanged(id);
             break;
+          case 'toolApproval': {
+            const person = await identity();
+            if (person.capabilities.supportsToolApproval !== true) throw new Error('UNSUPPORTED_OPERATION');
+            const card = await request<Message>(`/conversations/${id}/messages/${chatId.parse(action.messageId)}`);
+            const approval = readBotGroupToolApprovalRequest(card);
+            if (!approval || approval.requesterId !== person.self) throw new Error('ROLE_REQUIRED');
+            if (approval.status !== 'pending' || Date.now() >= approval.expiresAt) throw new Error('OPERATION_CONFLICT');
+            await request(`/conversations/${id}/messages`, 'POST', {
+              operationId: `tool-approval-decision:${approval.approvalId}`,
+              content: [buildBotGroupToolApprovalDecision(approval.approvalId, action.decision,
+                ports.toolApprovalAnswer?.(action.decision) ?? (action.decision === 'allow' ? 'Approve' : 'Deny'))],
+              mentions: [], ...(card.threadRootId ? { threadRootId: card.threadRootId } : {}),
+            });
+            emitChanged(id);
+            break;
+          }
           default: throw new Error('CHAT_UNAVAILABLE');
         }
         return {};

@@ -1077,6 +1077,34 @@ describe('Chat Server result delivery and refresh', () => {
       if (['keep', 'reset', 'invalid', 'unsupported'].includes(mode)) expect(avatarUpload).not.toHaveBeenCalled();
       expect(fixture.urls.some(url => url.includes('/api/me/profile'))).toBe(false);
     });
+  it.each(['answer', 'unsupported', 'other-member', 'expired', 'forged'] as const)('answers a group tool approval card only as the member it is addressed to: %s', async mode => {
+    const cardId = '50000000-0000-4000-8000-000000000031';
+    const threadRootId = '50000000-0000-4000-8000-000000000030';
+    const card = { id: cardId, seq: '31', authorId: '60000000-0000-4000-8000-000000000001', origin: mode === 'forged' ? 'user' : 'bot',
+      author: { kind: mode === 'forged' ? 'human' : 'bot', name: 'Helper' }, createdAt: '2026-12-08', threadRootId, deleted: false,
+      content: [{ type: 'card', namespace: 'cindy.tool-approval', schemaRevision: 1, fallback: 'Run a command',
+        data: { approvalId: 'approval-0001', requesterId: mode === 'other-member' ? '60000000-0000-4000-8000-000000000002' : selfId,
+          title: 'Run a command', preview: 'npm test', expiresAt: Date.now() + (mode === 'expired' ? -1 : 60_000), status: 'pending' } }] };
+    service.dispose();
+    service = withChatServer({ listGroups: async () => ({ ok: true, groups: [] }), dispose: vi.fn() } as unknown as BotGroupChatService, deps);
+    fixture.handle.mockImplementation((route, method) => {
+      if (route === '/me') return { body: { actor: { id: selfId, kind: 'human', name: 'Me' }, capabilities: mode === 'unsupported' ? {} : { groupToolApproval: 1 } } };
+      if (route === `/conversations/${roomId}/messages/${cardId}` && method === 'GET') return { body: card };
+      return response(route);
+    });
+    await service.listGroups();
+    const result = await service.chatServer!.manage({ groupId: roomId, action: { type: 'toolApproval', messageId: cardId, decision: 'allow' } });
+    const posts = fixture.handle.mock.calls.filter(([route, method]) => route === `/conversations/${roomId}/messages` && method === 'POST');
+    if (mode === 'answer') {
+      expect(result).toMatchObject({ ok: true });
+      expect(posts).toEqual([[`/conversations/${roomId}/messages`, 'POST', expect.objectContaining({
+        operationId: 'tool-approval-decision:approval-0001', mentions: [], threadRootId,
+        content: [expect.objectContaining({ namespace: 'cindy.tool-approval-decision', data: { approvalId: 'approval-0001', decision: 'allow' } })] })]]);
+    } else {
+      expect(result.ok).toBe(false);
+      expect(posts).toEqual([]);
+    }
+  });
   it('preserves a server revision conflict after the host precheck', async () => {
     fixture.handle.mockImplementation((route, method) => method === 'PATCH'
       ? { status: 409, body: { error: { code: 'REVISION_CONFLICT', message: 'private server detail' } } }

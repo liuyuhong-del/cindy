@@ -14155,7 +14155,43 @@
           "ATTACHMENTS_DOWNLOAD_FAILED_AND_LIMIT_REACHED": "Certaines pièces jointes n’ont pas été transmises à {{name}} en raison d’un échec de téléchargement et de la limite de pièces jointes. Renvoyez celles nécessaires à cette demande.",
           "GROUP_ASSISTANT_UNAVAILABLE": "{{name}}, connectez votre Cindy pour que Cindy puisse travailler pour vous (aucun de vos Cindy n'est en ligne pour le moment).",
           "GROUP_ASSISTANT_DEVICE_REQUIRED": "{{name}}, choisissez un ordinateur pour ce groupe afin de poursuivre cette demande.",
-          "GROUP_ASSISTANT_DEVICE_OFFLINE": "L’ordinateur choisi par {{name}} pour ce groupe est hors ligne."
+          "GROUP_ASSISTANT_DEVICE_OFFLINE": "L’ordinateur choisi par {{name}} pour ce groupe est hors ligne.",
+          "TOOL_APPROVAL_OWNER_TIMEOUT": "{{name}} attendait l’approbation de la personne qui l’a configuré et n’a pas eu de réponse en 10 minutes : l’action a été refusée."
+        }
+      },
+      "toolApproval": {
+        "kind": {
+          "command": "Exécuter une commande",
+          "read": "Lire des fichiers",
+          "edit": "Modifier des fichiers",
+          "web": "Ouvrir une page web"
+        },
+        "fallback": "{{title}} demande une approbation : {{preview}}",
+        "answer": {
+          "allow": "Approuver",
+          "deny": "Refuser"
+        },
+        "askMine": "{{title}} : attend ton approbation",
+        "askOther": "{{title}} : en attente de {{name}}",
+        "allow": "Approuver",
+        "deny": "Refuser",
+        "expiresHint": "Refusé automatiquement sans réponse sous 10 minutes",
+        "status": {
+          "waiting": "En attente de {{name}}",
+          "expired": "Pas de réponse à temps, refusé automatiquement",
+          "cancelled": "Annulé",
+          "allowed": {
+            "requester": "Approuvé par {{name}}",
+            "owner": "Approuvé par la personne qui a configuré cet ami"
+          },
+          "denied": {
+            "requester": "Refusé par {{name}}",
+            "owner": "Refusé par la personne qui a configuré cet ami"
+          }
+        },
+        "answered": {
+          "allow": "Approuvé",
+          "deny": "Refusé"
         }
       },
       "settings": {
@@ -14689,6 +14725,28 @@
               "sameAsOwnerTitle": "Same access as me",
               "sameAsOwnerHint": "Requests from allowed group members run with {{name}}'s own permission tier, just like your own requests.",
               "sameAsOwnerWarning": "Warning: allowed group members can make {{name}} run commands or edit files on this computer according to its own permission tier."
+            },
+            "toolMembers": {
+              "label": "Qui peut faire utiliser des outils à {{name}}",
+              "allTitle": "Tous ceux qui peuvent poser des questions",
+              "allHint": "Tous les membres autorisés à poser des questions reçoivent l’autorisation ci-dessus.",
+              "selectedTitle": "Seulement les personnes choisies",
+              "selectedHint": "Seuls les membres cochés ci-dessous utilisent les outils quand ils mentionnent {{name}} avec @ ; les autres peuvent toujours discuter. Avec « {{same}} », ils peuvent aussi demander à {{name}} de lancer des tâches, de publier dans les groupes et d’appeler d’autres amis.",
+              "delegateConfirm": {
+                "title": "Donner à {{member}} le même accès que vous ?",
+                "description": "Quand {{member}} mentionne {{name}} avec @ dans ce groupe, {{name}} s’exécute sur cet ordinateur avec son propre niveau d’autorisation et peut lancer des tâches, publier des messages de groupe et appeler d’autres amis pour cette personne. Les approbations et connexions vous reviennent toujours. Décochez à tout moment pour révoquer."
+              },
+              "selfApprove": {
+                "label": "Peut approuver ses propres demandes d’outils",
+                "hint": "Quand un membre coché mentionne {{name}} ici, il approuve dans le groupe les lectures et modifications dans le projet, les commandes ordinaires et la lecture de pages web. Supprimer, envoyer à d’autres, changer des droits, tout ce qui sort du projet, les mots de passe et les demandes administrateur restent pour toi.",
+                "confirmTitle": "Laisser {{member}} approuver ses propres demandes d’outils ?",
+                "confirmDescription": "Dans les tours lancés par {{member}}, les demandes courantes de {{name}} lui sont soumises dans le groupe plutôt qu’à toi, sans dépasser le niveau d’autorisation actuel. Chaque approbation est enregistrée sur cet ordinateur. Décoche à tout moment pour revenir en arrière.",
+                "recordsTitle": "Approbations données par des membres",
+                "record": {
+                  "allow": "{{time}} {{member}} a approuvé {{tool}} : {{detail}}",
+                  "deny": "{{time}} {{member}} a refusé {{tool}} : {{detail}}"
+                }
+              }
             },
             "permissionConfirm": {
               "confirm": "Confirm",

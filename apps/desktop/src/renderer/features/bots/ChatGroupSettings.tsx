@@ -485,6 +485,7 @@ export function ChatGroupSettings({ group, onMentionMember }: { group: BotGroupS
                       || localEntry.settings.systemPrompt.trim().length > 0
                       || localEntry.settings.allowGuestMemory
                       || localEntry.settings.whoCanAsk === 'trusted'
+                      || localEntry.settings.toolMembers === 'selected'
                       || localEntry.settings.idleGuestLimitEnabled
                     ),
                   );

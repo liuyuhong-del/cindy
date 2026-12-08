@@ -204,7 +204,43 @@
       "ATTACHMENTS_DOWNLOAD_FAILED_AND_LIMIT_REACHED": "部分附件下载失败，另一些超出本轮数量上限，未能交给 {{name}}。请分批重新发送需要的附件。",
       "GROUP_ASSISTANT_UNAVAILABLE": "{{name}}，连君之 Cindy，而后 Cindy 可代君行事（君之电脑今无在线之 Cindy）。",
       "GROUP_ASSISTANT_DEVICE_REQUIRED": "{{name}}，请择本群执行之机，既择即续此事。",
-      "GROUP_ASSISTANT_DEVICE_OFFLINE": "{{name}} 于本群所择之机已离线。"
+      "GROUP_ASSISTANT_DEVICE_OFFLINE": "{{name}} 于本群所择之机已离线。",
+      "TOOL_APPROVAL_OWNER_TIMEOUT": "{{name}} 有一事待设之者准之，十分钟无应，已自驳。"
+    }
+  },
+  "toolApproval": {
+    "kind": {
+      "command": "行令",
+      "read": "阅卷",
+      "edit": "改卷",
+      "web": "观网页"
+    },
+    "fallback": "{{title}}，待准：{{preview}}",
+    "answer": {
+      "allow": "准",
+      "deny": "驳"
+    },
+    "askMine": "{{title}}，待汝准之",
+    "askOther": "{{title}}，待 {{name}} 准之",
+    "allow": "准",
+    "deny": "驳",
+    "expiresHint": "十分钟不准，则自驳之",
+    "status": {
+      "waiting": "待 {{name}} 准之",
+      "expired": "逾时未准，已自驳",
+      "cancelled": "已罢",
+      "allowed": {
+        "requester": "{{name}} 已准",
+        "owner": "设此同伴者已准"
+      },
+      "denied": {
+        "requester": "{{name}} 已驳",
+        "owner": "设此同伴者已驳"
+      }
+    },
+    "answered": {
+      "allow": "已准",
+      "deny": "已驳"
     }
   },
   "plan": {

@@ -2,6 +2,7 @@ import type { BotModelRoute } from './botModelChain.js';
 
 export type GroupBotProjectMode = 'follow' | 'project' | 'none';
 export type GroupBotWhoCanAsk = 'all' | 'trusted';
+export type GroupBotToolMembers = 'all' | 'selected';
 export type GroupBotGuestPermission = 'chat' | 'read-only-project' | 'auto' | 'same-as-owner';
 export type GroupBotModelAgentKind = 'claude-code' | 'codex' | 'pi' | 'acp';
 
@@ -36,6 +37,9 @@ export interface GroupBotSettings {
   whoCanAsk: GroupBotWhoCanAsk;
   trustedMemberIds: string[];
   guestPermission: GroupBotGuestPermission;
+  toolMembers: GroupBotToolMembers;
+  toolMemberIds: string[];
+  toolSelfApproveIds: string[];
   idleGuestLimitEnabled: boolean;
   idleGuestLimitMax: number;
 }
@@ -56,11 +60,20 @@ export interface GroupBotProjectOption {
   name: string;
 }
 
+export interface GroupBotSelfApprovalRecord {
+  at: number;
+  requesterId: string;
+  toolName: string;
+  preview: string;
+  decision: 'allow' | 'deny';
+}
+
 export interface GroupBotSettingsView {
   settings: GroupBotSettings;
   runtime: GroupBotRuntimeState;
   effectiveProjectDir: string | null;
   availableProjects: GroupBotProjectOption[];
+  recentSelfApprovals?: GroupBotSelfApprovalRecord[];
 }
 
 export type GroupBotSettingsPatch = Partial<GroupBotSettings>;
@@ -79,6 +92,9 @@ export const DEFAULT_GROUP_BOT_SETTINGS: Readonly<GroupBotSettings> = Object.fre
   whoCanAsk: 'all',
   trustedMemberIds: [],
   guestPermission: 'chat',
+  toolMembers: 'all',
+  toolMemberIds: [],
+  toolSelfApproveIds: [],
   idleGuestLimitEnabled: false,
   idleGuestLimitMax: GROUP_BOT_IDLE_LIMIT_DEFAULT,
 });
@@ -114,8 +130,11 @@ export function normalizeGroupBotSettings(raw?: Partial<GroupBotSettings> | null
     : '';
   const allowGuestMemory = raw?.allowGuestMemory === true;
   const whoCanAsk: GroupBotWhoCanAsk = raw?.whoCanAsk === 'trusted' ? 'trusted' : 'all';
-  const trustedMemberIds = Array.isArray(raw?.trustedMemberIds)
-    ? [...new Set(raw.trustedMemberIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0).map(id => id.trim()))]
+  const trustedMemberIds = memberIdList(raw?.trustedMemberIds);
+  const toolMembers: GroupBotToolMembers = raw?.toolMembers === 'selected' ? 'selected' : 'all';
+  const toolMemberIds = memberIdList(raw?.toolMemberIds);
+  const toolSelfApproveIds = toolMembers === 'selected'
+    ? memberIdList(raw?.toolSelfApproveIds).filter(id => toolMemberIds.includes(id))
     : [];
   const guestPermission: GroupBotGuestPermission =
     raw?.guestPermission === 'read-only-project'
@@ -137,9 +156,18 @@ export function normalizeGroupBotSettings(raw?: Partial<GroupBotSettings> | null
     whoCanAsk,
     trustedMemberIds,
     guestPermission,
+    toolMembers,
+    toolMemberIds,
+    toolSelfApproveIds,
     idleGuestLimitEnabled,
     idleGuestLimitMax,
   };
+}
+
+function memberIdList(raw: unknown): string[] {
+  return Array.isArray(raw)
+    ? [...new Set(raw.filter((id): id is string => typeof id === 'string' && id.trim().length > 0).map(id => id.trim()))]
+    : [];
 }
 
 export function normalizeGroupBotRuntimeState(raw?: Partial<GroupBotRuntimeState> | null): GroupBotRuntimeState {
@@ -158,6 +186,38 @@ export function groupBotGuestPolicyCode(permission: GroupBotGuestPermission): 'r
   if (permission === 'auto') return 'auto';
   if (permission === 'same-as-owner') return 'full';
   return undefined;
+}
+
+export interface GroupBotGuestToolGrant {
+  policy: 'ro' | 'auto' | 'full';
+  delegated: boolean;
+}
+
+export function groupBotGuestToolGrant(
+  settings: Pick<GroupBotSettings, 'guestPermission' | 'toolMembers' | 'toolMemberIds'>,
+  requesterId: string | null | undefined,
+): GroupBotGuestToolGrant | undefined {
+  const policy = groupBotGuestPolicyCode(settings.guestPermission);
+  if (!policy) return undefined;
+  if (settings.toolMembers === 'all') return { policy, delegated: false };
+  if (!requesterId || !settings.toolMemberIds.includes(requesterId)) return undefined;
+  return { policy, delegated: policy === 'full' };
+}
+
+export function sameGroupBotGuestToolGrant(
+  left: GroupBotGuestToolGrant | undefined,
+  right: GroupBotGuestToolGrant | undefined,
+): boolean {
+  return left?.policy === right?.policy && !!left?.delegated === !!right?.delegated;
+}
+
+export function groupBotRequesterMayApprove(
+  settings: Pick<GroupBotSettings, 'guestPermission' | 'toolMembers' | 'toolMemberIds' | 'toolSelfApproveIds'>,
+  requesterId: string | null | undefined,
+): boolean {
+  if (!requesterId || settings.toolMembers !== 'selected') return false;
+  if (!groupBotGuestToolGrant(settings, requesterId)) return false;
+  return settings.toolSelfApproveIds.includes(requesterId);
 }
 
 export function groupBotNeedsServerToolsGrant(permission: GroupBotGuestPermission): boolean {

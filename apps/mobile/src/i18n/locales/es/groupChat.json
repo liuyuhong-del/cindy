@@ -208,7 +208,43 @@
       "ATTACHMENTS_DOWNLOAD_FAILED_AND_LIMIT_REACHED": "Algunos adjuntos no llegaron a {{name}} por un fallo de descarga y por el límite de adjuntos. Vuelve a enviar los archivos necesarios para esta solicitud.",
       "GROUP_ASSISTANT_UNAVAILABLE": "{{name}}, conecta tu Cindy para que Cindy pueda trabajar por ti (ahora no tienes ningún Cindy conectado).",
       "GROUP_ASSISTANT_DEVICE_REQUIRED": "{{name}}, elige un equipo para este grupo para continuar con la solicitud.",
-      "GROUP_ASSISTANT_DEVICE_OFFLINE": "El equipo que {{name}} eligió para este grupo está desconectado."
+      "GROUP_ASSISTANT_DEVICE_OFFLINE": "El equipo que {{name}} eligió para este grupo está desconectado.",
+      "TOOL_APPROVAL_OWNER_TIMEOUT": "{{name}} necesitaba la aprobación de quien lo configuró y no tuvo respuesta en 10 minutos, así que la acción se rechazó."
+    }
+  },
+  "toolApproval": {
+    "kind": {
+      "command": "Ejecutar un comando",
+      "read": "Leer archivos",
+      "edit": "Editar archivos",
+      "web": "Abrir una página web"
+    },
+    "fallback": "{{title}} necesita aprobación: {{preview}}",
+    "answer": {
+      "allow": "Aprobar",
+      "deny": "Rechazar"
+    },
+    "askMine": "{{title}}: necesita tu aprobación",
+    "askOther": "{{title}}: esperando a {{name}}",
+    "allow": "Aprobar",
+    "deny": "Rechazar",
+    "expiresHint": "Se rechaza automáticamente si no se responde en 10 minutos",
+    "status": {
+      "waiting": "Esperando a {{name}}",
+      "expired": "Sin respuesta a tiempo, rechazado automáticamente",
+      "cancelled": "Cancelado",
+      "allowed": {
+        "requester": "Aprobado por {{name}}",
+        "owner": "Aprobado por quien configuró este amigo"
+      },
+      "denied": {
+        "requester": "Rechazado por {{name}}",
+        "owner": "Rechazado por quien configuró este amigo"
+      }
+    },
+    "answered": {
+      "allow": "Aprobado",
+      "deny": "Rechazado"
     }
   },
   "plan": {

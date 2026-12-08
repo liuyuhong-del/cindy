@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { authorizeGroupTool, registerGroupToolAuthority, GroupToolAuthorizationError } from '../botGroupToolAuthorization.js';
+import { authorizeGroupTool, readGroupToolSource, registerGroupToolAuthority, GroupToolAuthorizationError } from '../botGroupToolAuthorization.js';
 import { setMainLocale } from '../../i18n.desktop.js';
 
 const releases: Array<() => void> = [];
@@ -12,6 +12,24 @@ describe('live group tool authority', () => {
     await expect(authorizeGroupTool('lane', 'bot', 'read-self')).resolves.toBeDefined();
     expect(validate).toHaveBeenCalledOnce();
     if (mode === 'tools') await expect(authorizeGroupTool('lane', 'bot', 'owner-action')).rejects.toMatchObject({ code: 'GROUP_AUTHORIZATION_REQUIRED' });
+  });
+  it('lets a member the user picked act for them and stops when the pick is revoked', async () => {
+    let picked = true;
+    const sourceGroup = { groupId: 'group', messageId: 'message' };
+    releases.push(registerGroupToolAuthority('lane', { botId: 'bot', mode: 'tools', delegated: true, sourceGroup, isCurrent: () => true,
+      validate: async () => { if (!picked) throw new GroupToolAuthorizationError(); } }));
+    await expect(authorizeGroupTool('lane', 'bot', 'owner-action')).resolves.toMatchObject({ mode: 'tools', sourceGroup });
+    expect(readGroupToolSource('lane')).toEqual(sourceGroup);
+    picked = false;
+    await expect(authorizeGroupTool('lane', 'bot', 'owner-action')).rejects.toMatchObject({ code: 'GROUP_AUTHORIZATION_REQUIRED' });
+    picked = true;
+    await expect(authorizeGroupTool('lane', 'bot', 'owner-action')).rejects.toMatchObject({ code: 'GROUP_AUTHORIZATION_REQUIRED' });
+    expect(readGroupToolSource('lane')).toBeUndefined();
+  });
+  it('never delegates through a chat-only grant', async () => {
+    releases.push(registerGroupToolAuthority('lane', { botId: 'bot', mode: 'chat', delegated: true, validate: async () => {}, isCurrent: () => true }));
+    await expect(authorizeGroupTool('lane', 'bot', 'owner-action')).rejects.toMatchObject({ code: 'GROUP_AUTHORIZATION_REQUIRED' });
+    expect(readGroupToolSource('lane')).toBeUndefined();
   });
   it('refuses persisted lanes, chat-only grants and another bot identity', async () => {
     await expect(authorizeGroupTool('lane', 'bot', 'owner-action')).rejects.toThrow();

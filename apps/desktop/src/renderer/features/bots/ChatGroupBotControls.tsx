@@ -26,6 +26,7 @@ import {
   type GroupBotSettingsEntry,
   type GroupBotSettingsPatch,
   type GroupBotSettingsView,
+  type GroupBotToolMembers,
   type GroupBotWhoCanAsk,
 } from '../../../shared/groupBotSettings';
 import { BotAvatar } from './BotAvatar';
@@ -50,6 +51,91 @@ function baseNameOf(dir: string | null | undefined): string {
   const cleaned = dir.replace(/[\\/]+$/, '');
   const parts = cleaned.split(/[\\/]/);
   return parts[parts.length - 1] || dir;
+}
+
+type GroupHuman = BotGroupSummary['members'][number] & { actorId: string };
+
+function matchingHumans(members: readonly GroupHuman[], query: string): GroupHuman[] {
+  const q = query.trim().toLowerCase();
+  return q ? members.filter((m) => m.name.toLowerCase().includes(q)) : [...members];
+}
+
+function ChoiceRadio({ selected, disabled, title, hint, onSelect }: {
+  selected: boolean;
+  disabled: boolean;
+  title: string;
+  hint: string;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      disabled={disabled}
+      onClick={onSelect}
+      className="flex items-start gap-2.5 rounded-lg py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] disabled:opacity-50"
+    >
+      <span
+        aria-hidden
+        className={cn(
+          'relative mt-0.5 h-[16px] w-[16px] shrink-0 rounded-full border-[1.5px] transition-colors duration-[var(--motion-fast)]',
+          selected
+            ? 'border-[var(--switch-track-on)] after:absolute after:inset-[3px] after:rounded-full after:bg-[var(--switch-track-on)]'
+            : 'border-[var(--text-tertiary)]',
+        )}
+      />
+      <span className="min-w-0 flex-1">
+        <span className="block text-13 leading-[1.43] text-[var(--text-primary)]">{title}</span>
+        <span className="block text-12 leading-[1.45] text-[var(--text-secondary)]">{hint}</span>
+      </span>
+    </button>
+  );
+}
+
+function MemberChecklist({ members, selectedIds, query, onQueryChange, disabled, onToggle, testId }: {
+  members: readonly GroupHuman[];
+  selectedIds: readonly string[];
+  query: string;
+  onQueryChange: (value: string) => void;
+  disabled: boolean;
+  onToggle: (actorId: string, checked: boolean) => void;
+  testId?: string;
+}) {
+  const { t } = useTranslation();
+  const visible = matchingHumans(members, query);
+  return (
+    <div data-testid={testId} className="mt-1.5 flex flex-col gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--surface-hover-soft)]/40 p-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-12 text-[var(--text-secondary)]">
+          {t(`${K}.whoCanAsk.selectedCount`, { count: selectedIds.length })}
+        </span>
+      </div>
+      {members.length > 6 && (
+        <SearchInput value={query} onChange={onQueryChange} placeholder={t(`${K}.whoCanAsk.searchPlaceholder`)} />
+      )}
+      {visible.length === 0 ? (
+        <p className="py-2 text-center text-12 text-[var(--text-tertiary)]">{t(`${K}.whoCanAsk.empty`)}</p>
+      ) : (
+        <div className="flex max-h-44 flex-col gap-1 overflow-y-auto pr-1">
+          {visible.map((person) => (
+            <label
+              key={person.actorId}
+              className="flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-[var(--surface-hover-soft)]"
+            >
+              <Checkbox
+                checked={selectedIds.includes(person.actorId)}
+                disabled={disabled}
+                onChange={(event) => onToggle(person.actorId, event.currentTarget.checked)}
+              />
+              <BotAvatar bot={person} size="xs" />
+              <span className="min-w-0 flex-1 truncate text-12 text-[var(--text-primary)]">{person.name}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export interface ChatGroupBotProfileFallback {
@@ -84,6 +170,8 @@ export function ChatGroupBotControls({
   const [promptOpen, setPromptOpen] = useState(false);
   const [promptDraft, setPromptDraft] = useState('');
   const [memberQuery, setMemberQuery] = useState('');
+  const [toolMemberQuery, setToolMemberQuery] = useState('');
+  const [selfApproveQuery, setSelfApproveQuery] = useState('');
   const [optimisticAccess, setOptimisticAccess] = useState<'none' | 'chat' | 'tools' | null>(null);
 
   const modelDeviceId = (view?.settings.modelRoute ?? botProfile)?.agentDeviceId ?? null;
@@ -136,14 +224,16 @@ export function ChatGroupBotControls({
   const locked = disabled || busy || loading || !member.isOwned || !botId || member.accessRevision === undefined;
 
   const humanMembers = useMemo(
-    () => group.members.filter((m) => m.actorKind === 'human' && !m.isSelf && !!m.actorId),
+    () => group.members.filter((m): m is GroupHuman => m.actorKind === 'human' && !m.isSelf && !!m.actorId),
     [group.members],
   );
-  const filteredHumans = useMemo(() => {
-    const q = memberQuery.trim().toLowerCase();
-    if (!q) return humanMembers;
-    return humanMembers.filter((m) => m.name.toLowerCase().includes(q));
-  }, [humanMembers, memberQuery]);
+  const pickedToolMembers = useMemo(
+    () => humanMembers.filter((m) => (settings.toolMemberIds ?? []).includes(m.actorId)),
+    [humanMembers, settings.toolMemberIds],
+  );
+  const selfApproveAvailable = group.supportsToolApproval === true && settings.toolMembers === 'selected';
+  const selfApproveIds = settings.toolSelfApproveIds ?? [];
+  const recentSelfApprovals = view?.recentSelfApprovals ?? [];
 
   const saveLocal = useCallback(async (patch: GroupBotSettingsPatch): Promise<GroupBotSettingsView | null> => {
     if (!botId || typeof window.electronAPI.maker?.groupBotSettingsSet !== 'function') return null;
@@ -258,6 +348,55 @@ export function ChatGroupBotControls({
       if (checked) set.add(actorId);
       else set.delete(actorId);
       await saveLocal({ trustedMemberIds: [...set] });
+    });
+  };
+
+  const handleToolMembersChange = (toolMembers: GroupBotToolMembers) => {
+    if (toolMembers === settings.toolMembers) return;
+    void withBusy(async () => {
+      await saveLocal({ toolMembers });
+    });
+  };
+
+  const handleToggleToolMember = (actorId: string, checked: boolean) => {
+    void withBusy(async () => {
+      if (checked && settings.guestPermission === 'same-as-owner') {
+        const owner = getDataOwnerGeneration();
+        const person = humanMembers.find((m) => m.actorId === actorId)?.name ?? '';
+        const confirmed = await confirm({
+          title: t(`${K}.toolMembers.delegateConfirm.title`, { member: person }),
+          description: t(`${K}.toolMembers.delegateConfirm.description`, { member: person, name: member.name }),
+          confirmText: t(`${K}.permissionConfirm.confirm`),
+          cancelText: t('bots.cancel'),
+          confirmVariant: 'destructive',
+        });
+        if (!confirmed || !mounted.current || !isDataOwnerGenerationCurrent(owner)) return;
+      }
+      const set = new Set(settings.toolMemberIds);
+      if (checked) set.add(actorId);
+      else set.delete(actorId);
+      await saveLocal({ toolMemberIds: [...set] });
+    });
+  };
+
+  const handleToggleSelfApprove = (actorId: string, checked: boolean) => {
+    void withBusy(async () => {
+      if (checked) {
+        const owner = getDataOwnerGeneration();
+        const person = humanMembers.find((m) => m.actorId === actorId)?.name ?? '';
+        const confirmed = await confirm({
+          title: t(`${K}.toolMembers.selfApprove.confirmTitle`, { member: person }),
+          description: t(`${K}.toolMembers.selfApprove.confirmDescription`, { member: person, name: member.name }),
+          confirmText: t(`${K}.permissionConfirm.confirm`),
+          cancelText: t('bots.cancel'),
+          confirmVariant: 'destructive',
+        });
+        if (!confirmed || !mounted.current || !isDataOwnerGenerationCurrent(owner)) return;
+      }
+      const set = new Set(selfApproveIds);
+      if (checked) set.add(actorId);
+      else set.delete(actorId);
+      await saveLocal({ toolSelfApproveIds: [...set] });
     });
   };
 
@@ -545,82 +684,26 @@ export function ChatGroupBotControls({
                 <span className="text-12 font-medium leading-[1.45] text-[var(--text-secondary)]">
                   {t(`${K}.whoCanAsk.label`)}
                 </span>
-                {(['all', 'trusted'] as const).map((option) => {
-                  const selected = settings.whoCanAsk === option;
-                  return (
-                    <button
-                      key={option}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      disabled={locked}
-                      onClick={() => handleWhoCanAskChange(option)}
-                      className="flex items-start gap-2.5 rounded-lg py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] disabled:opacity-50"
-                    >
-                      <span
-                        aria-hidden
-                        className={cn(
-                          'relative mt-0.5 h-[16px] w-[16px] shrink-0 rounded-full border-[1.5px] transition-colors duration-[var(--motion-fast)]',
-                          selected
-                            ? 'border-[var(--switch-track-on)] after:absolute after:inset-[3px] after:rounded-full after:bg-[var(--switch-track-on)]'
-                            : 'border-[var(--text-tertiary)]',
-                        )}
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-13 leading-[1.43] text-[var(--text-primary)]">
-                          {t(`${K}.whoCanAsk.${option}Title`)}
-                        </span>
-                        <span className="block text-12 leading-[1.45] text-[var(--text-secondary)]">
-                          {t(`${K}.whoCanAsk.${option}Hint`)}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
+                {(['all', 'trusted'] as const).map((option) => (
+                  <ChoiceRadio
+                    key={option}
+                    selected={settings.whoCanAsk === option}
+                    disabled={locked}
+                    title={t(`${K}.whoCanAsk.${option}Title`)}
+                    hint={t(`${K}.whoCanAsk.${option}Hint`)}
+                    onSelect={() => handleWhoCanAskChange(option)}
+                  />
+                ))}
 
                 <Collapse open={settings.whoCanAsk === 'trusted'}>
-                  <div className="mt-1.5 flex flex-col gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--surface-hover-soft)]/40 p-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-12 text-[var(--text-secondary)]">
-                        {t(`${K}.whoCanAsk.selectedCount`, { count: settings.trustedMemberIds.length })}
-                      </span>
-                    </div>
-                    {humanMembers.length > 6 && (
-                      <SearchInput
-                        value={memberQuery}
-                        onChange={setMemberQuery}
-                        placeholder={t(`${K}.whoCanAsk.searchPlaceholder`)}
-                      />
-                    )}
-                    {filteredHumans.length === 0 ? (
-                      <p className="py-2 text-center text-12 text-[var(--text-tertiary)]">
-                        {t(`${K}.whoCanAsk.empty`)}
-                      </p>
-                    ) : (
-                      <div className="flex max-h-44 flex-col gap-1 overflow-y-auto pr-1">
-                        {filteredHumans.map((person) => {
-                          const actorId = person.actorId!;
-                          const checked = settings.trustedMemberIds.includes(actorId);
-                          return (
-                            <label
-                              key={actorId}
-                              className="flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-[var(--surface-hover-soft)]"
-                            >
-                              <Checkbox
-                                checked={checked}
-                                disabled={locked}
-                                onChange={(event) => handleToggleTrustedMember(actorId, event.currentTarget.checked)}
-                              />
-                              <BotAvatar bot={person} size="xs" />
-                              <span className="min-w-0 flex-1 truncate text-12 text-[var(--text-primary)]">
-                                {person.name}
-                              </span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
+                  <MemberChecklist
+                    members={humanMembers}
+                    selectedIds={settings.trustedMemberIds}
+                    query={memberQuery}
+                    onQueryChange={setMemberQuery}
+                    disabled={locked}
+                    onToggle={handleToggleTrustedMember}
+                  />
                 </Collapse>
               </div>
 
@@ -676,6 +759,76 @@ export function ChatGroupBotControls({
                   </p>
                 )}
               </div>
+
+              <Collapse open={settings.guestPermission !== 'chat'}>
+                <div
+                  className="flex flex-col gap-2"
+                  role="radiogroup"
+                  aria-label={t(`${K}.toolMembers.label`, { name: member.name })}
+                  data-testid="chat-group-bot-tool-members"
+                >
+                  <span className="text-12 font-medium leading-[1.45] text-[var(--text-secondary)]">
+                    {t(`${K}.toolMembers.label`, { name: member.name })}
+                  </span>
+                  {(['all', 'selected'] as const).map((option) => (
+                    <ChoiceRadio
+                      key={option}
+                      selected={settings.toolMembers === option}
+                      disabled={locked}
+                      title={t(`${K}.toolMembers.${option}Title`)}
+                      hint={t(`${K}.toolMembers.${option}Hint`, { name: member.name, same: t(`${K}.guestPerm.sameAsOwnerTitle`) })}
+                      onSelect={() => handleToolMembersChange(option)}
+                    />
+                  ))}
+                  <Collapse open={settings.toolMembers === 'selected'}>
+                    <MemberChecklist
+                      members={humanMembers}
+                      selectedIds={settings.toolMemberIds}
+                      query={toolMemberQuery}
+                      onQueryChange={setToolMemberQuery}
+                      disabled={locked}
+                      onToggle={handleToggleToolMember}
+                      testId="chat-group-bot-tool-member-list"
+                    />
+                    {selfApproveAvailable && pickedToolMembers.length > 0 ? (
+                      <div className="mt-2 flex flex-col gap-1" data-testid="chat-group-bot-self-approve">
+                        <span className="text-12 font-medium leading-[1.45] text-[var(--text-secondary)]">
+                          {t(`${K}.toolMembers.selfApprove.label`)}
+                        </span>
+                        <span className="text-12 leading-[1.45] text-[var(--text-tertiary)]">
+                          {t(`${K}.toolMembers.selfApprove.hint`, { name: member.name })}
+                        </span>
+                        <MemberChecklist
+                          members={pickedToolMembers}
+                          selectedIds={selfApproveIds}
+                          query={selfApproveQuery}
+                          onQueryChange={setSelfApproveQuery}
+                          disabled={locked}
+                          onToggle={handleToggleSelfApprove}
+                          testId="chat-group-bot-self-approve-list"
+                        />
+                      </div>
+                    ) : null}
+                    {selfApproveAvailable && recentSelfApprovals.length > 0 ? (
+                      <div className="mt-2 flex flex-col gap-1" data-testid="chat-group-bot-self-approve-records">
+                        <span className="text-12 font-medium leading-[1.45] text-[var(--text-secondary)]">
+                          {t(`${K}.toolMembers.selfApprove.recordsTitle`)}
+                        </span>
+                        {recentSelfApprovals.slice(0, 10).map((record) => (
+                          <span key={`${record.at}:${record.requesterId}`} className="truncate text-12 leading-[1.45] text-[var(--text-tertiary)]">
+                            {t(`${K}.toolMembers.selfApprove.record.${record.decision}`, {
+                              time: new Date(record.at).toLocaleString(),
+                              member: humanMembers.find((m) => m.actorId === record.requesterId)?.name ?? record.requesterId,
+                              tool: record.toolName,
+                              detail: record.preview.split('\n')[0] ?? '',
+                            })}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                  </Collapse>
+                </div>
+              </Collapse>
 
               <div className="flex flex-col gap-2 border-t border-[var(--border-default)] pt-3">
                 <label className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-2.5">

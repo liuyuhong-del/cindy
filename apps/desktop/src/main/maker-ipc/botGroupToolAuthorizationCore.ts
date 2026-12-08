@@ -5,6 +5,7 @@ export interface GroupToolAuthority {
   botId: string;
   sourceGroup?: MessageSourceGroup;
   mode: 'owner' | 'chat' | 'tools';
+  delegated?: boolean;
   validate(): Promise<void>;
   isCurrent(): boolean;
   onDenied?(error: GroupToolDenial): Promise<void>;
@@ -17,6 +18,10 @@ export class GroupToolDenial extends Error {
     super(message);
     this.code = temporary ? 'GROUP_AUTHORIZATION_UNAVAILABLE' : 'GROUP_AUTHORIZATION_REQUIRED';
   }
+}
+
+function actsForOwner(authority: GroupToolAuthority): boolean {
+  return authority.mode === 'owner' || (authority.mode === 'tools' && authority.delegated === true);
 }
 
 export function createGroupToolAuthorityRegistry(deny: (temporary?: boolean) => GroupToolDenial) {
@@ -39,7 +44,7 @@ export function createGroupToolAuthorityRegistry(deny: (temporary?: boolean) => 
     const assertCurrent = () => {
       if (!authority || authorities.get(sessionId) !== authority || authority.botId !== botId
         || !authority.isCurrent() || authority.mode === 'chat'
-        || (operation === 'owner-action' && authority.mode !== 'owner')) throw deny();
+        || (operation === 'owner-action' && !actsForOwner(authority))) throw deny();
     };
     assertCurrent();
     try { await authority!.validate(); } catch (error) {
@@ -63,7 +68,7 @@ export function createGroupToolAuthorityRegistry(deny: (temporary?: boolean) => 
 
   function readGroupToolSource(sessionId: string): MessageSourceGroup | undefined {
     const authority = authorities.get(sessionId);
-    return authority?.isCurrent() && authority.mode === 'owner' ? authority.sourceGroup : undefined;
+    return authority?.isCurrent() && actsForOwner(authority) ? authority.sourceGroup : undefined;
   }
 
   return { registerGroupToolAuthority, authorizeGroupTool, reportGroupTaskCreated, readGroupToolSource };

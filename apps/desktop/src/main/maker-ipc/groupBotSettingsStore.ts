@@ -46,6 +46,9 @@ const settingsSchema = z.object({
   whoCanAsk: z.enum(['all', 'trusted']).optional(),
   trustedMemberIds: z.array(z.string()).optional(),
   guestPermission: z.enum(['chat', 'read-only-project', 'auto', 'same-as-owner']).optional(),
+  toolMembers: z.enum(['all', 'selected']).optional(),
+  toolMemberIds: z.array(z.string()).optional(),
+  toolSelfApproveIds: z.array(z.string()).optional(),
   idleGuestLimitEnabled: z.boolean().optional(),
   idleGuestLimitMax: z.number().int().min(GROUP_BOT_IDLE_LIMIT_MIN).max(GROUP_BOT_IDLE_LIMIT_MAX).optional(),
 });
@@ -110,7 +113,7 @@ export function readGroupBotSettingsEntry(
   const entry = bots[botId];
   if (!entry) {
     return {
-      settings: { ...DEFAULT_GROUP_BOT_SETTINGS, trustedMemberIds: [] },
+      settings: { ...DEFAULT_GROUP_BOT_SETTINGS, trustedMemberIds: [], toolMemberIds: [], toolSelfApproveIds: [] },
       runtime: { ...DEFAULT_GROUP_BOT_RUNTIME_STATE },
     };
   }
@@ -132,7 +135,7 @@ export function saveGroupBotSettingsPatch(
 ): GroupBotSettingsEntry {
   const bots = readGroupFile(groupId, ownerRoot);
   const current = bots[botId] ?? {
-    settings: { ...DEFAULT_GROUP_BOT_SETTINGS, trustedMemberIds: [] },
+    settings: { ...DEFAULT_GROUP_BOT_SETTINGS, trustedMemberIds: [], toolMemberIds: [], toolSelfApproveIds: [] },
     runtime: { ...DEFAULT_GROUP_BOT_RUNTIME_STATE },
   };
   const nextSettings = normalizeGroupBotSettings({ ...current.settings, ...patch });
@@ -155,7 +158,7 @@ export function resumeGroupBotGuests(
 ): GroupBotSettingsEntry {
   const bots = readGroupFile(groupId, ownerRoot);
   const current = bots[botId] ?? {
-    settings: { ...DEFAULT_GROUP_BOT_SETTINGS, trustedMemberIds: [] },
+    settings: { ...DEFAULT_GROUP_BOT_SETTINGS, trustedMemberIds: [], toolMemberIds: [], toolSelfApproveIds: [] },
     runtime: { ...DEFAULT_GROUP_BOT_RUNTIME_STATE },
   };
   const nextEntry: GroupBotSettingsEntry = {
@@ -177,7 +180,7 @@ export function noteGroupBotOwnerActivity(
   const current = bots[botId];
   if (!current) {
     return {
-      settings: { ...DEFAULT_GROUP_BOT_SETTINGS, trustedMemberIds: [] },
+      settings: { ...DEFAULT_GROUP_BOT_SETTINGS, trustedMemberIds: [], toolMemberIds: [], toolSelfApproveIds: [] },
       runtime: { consecutiveGuestReplies: 0, guestPaused: false, lastOwnerSeq: ownerSeq },
     };
   }
@@ -201,7 +204,7 @@ export function recordGroupBotGuestReply(
 ): GroupBotSettingsEntry {
   const bots = readGroupFile(groupId, ownerRoot);
   const current = bots[botId] ?? {
-    settings: { ...DEFAULT_GROUP_BOT_SETTINGS, trustedMemberIds: [] },
+    settings: { ...DEFAULT_GROUP_BOT_SETTINGS, trustedMemberIds: [], toolMemberIds: [], toolSelfApproveIds: [] },
     runtime: { ...DEFAULT_GROUP_BOT_RUNTIME_STATE },
   };
   if (!current.settings.idleGuestLimitEnabled) return current;

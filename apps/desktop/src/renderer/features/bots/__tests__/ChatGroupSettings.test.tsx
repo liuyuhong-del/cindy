@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ReactNode } from 'react';
 import { MemoryRouter, RouterProvider, createMemoryRouter, useLocation } from 'react-router-dom';
 import { transferableAbortController } from 'node:util';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { ChatGroupSettings } from '../ChatGroupSettings';
 import { BotGroupAssistantDeviceCard } from '../BotGroupAssistantDeviceCard';
 import { readPinnedBotGroups, writePinnedBotGroups } from '../teammatesSectionPrefs';
@@ -927,6 +927,49 @@ it('renders full per-group companion controls and persists prompt, read-only pro
   }));
 });
 
+it('lets the user pick which members get tools, confirming same-as-me access and revoking on uncheck', async () => {
+  const bc = (sub: string) => `bots.groupChat.server.settings.botControls.${sub}`;
+  let saved = {
+    projectMode: 'follow' as const, projectDir: null, modelRoute: null, systemPrompt: '', allowGuestMemory: false,
+    whoCanAsk: 'all' as const, trustedMemberIds: [] as string[], guestPermission: 'same-as-owner' as const,
+    toolMembers: 'all' as 'all' | 'selected', toolMemberIds: [] as string[], idleGuestLimitEnabled: false, idleGuestLimitMax: 5,
+  };
+  const view = () => ({ settings: saved, runtime: { consecutiveGuestReplies: 0, guestPaused: false, lastOwnerSeq: null },
+    effectiveProjectDir: null, availableProjects: [] });
+  mocks.groupBotSettingsGet.mockImplementationOnce(async () => view() as never);
+  const settingsSet = mocks.groupBotSettingsSet.getMockImplementation()!;
+  mocks.groupBotSettingsSet.mockImplementation(async ({ patch }: { patch: Record<string, unknown> }) => {
+    saved = { ...saved, ...patch };
+    return view() as never;
+  });
+  onTestFinished(() => { mocks.groupBotSettingsSet.mockImplementation(settingsSet); });
+  mocks.confirm.mockResolvedValueOnce(true);
+  const data: BotGroupSummary = {
+    ...group(true),
+    members: [
+      { actorId: 'me', botId: 'me', actorKind: 'human', isSelf: true, name: 'Owner', role: 'owner', status: 'active', avatar: '', avatarColor: '' },
+      { actorId: 'lin', botId: 'lin', actorKind: 'human', isSelf: false, name: 'Lin', role: 'member', status: 'active', avatar: '', avatarColor: '' },
+      { actorId: 'bot-actor', botId: 'bot', actorKind: 'bot', isOwned: true, name: 'Partner', role: 'member', status: 'active', avatar: '', avatarColor: '', guestAccess: 'tools', accessRevision: 2 },
+    ],
+  };
+  renderAt(data, 'companion:bot-actor');
+  const selected = await screen.findByRole('radio', { name: new RegExp(bc('toolMembers.selectedTitle')) }) as HTMLButtonElement;
+  await waitFor(() => expect(selected.disabled).toBe(false));
+  fireEvent.click(selected);
+  await waitFor(() => expect(mocks.groupBotSettingsSet).toHaveBeenCalledWith({ groupId: data.id, botId: 'bot', patch: { toolMembers: 'selected' } }));
+  const lin = await waitFor(() => within(screen.getByTestId('chat-group-bot-tool-member-list')).getByRole('checkbox') as HTMLInputElement);
+  await waitFor(() => expect(lin.disabled).toBe(false));
+  fireEvent.click(lin);
+  await waitFor(() => expect(mocks.groupBotSettingsSet).toHaveBeenCalledWith({ groupId: data.id, botId: 'bot', patch: { toolMemberIds: ['lin'] } }));
+  expect(mocks.confirm).toHaveBeenCalledOnce();
+  await waitFor(() => expect(lin.checked).toBe(true));
+  await waitFor(() => expect(lin.disabled).toBe(false));
+  fireEvent.click(lin);
+  await waitFor(() => expect(mocks.groupBotSettingsSet).toHaveBeenCalledWith({ groupId: data.id, botId: 'bot', patch: { toolMemberIds: [] } }));
+  expect(mocks.confirm).toHaveBeenCalledOnce();
+  expect(mocks.manage).not.toHaveBeenCalled();
+});
+
 it('drops a guest permission confirmed after the account changed', async () => {
   const bc = (sub: string) => `bots.groupChat.server.settings.botControls.${sub}`;
   let answer!: (confirmed: boolean) => void;
@@ -947,4 +990,53 @@ it('drops a guest permission confirmed after the account changed', async () => {
   await act(async () => { answer(true); });
   expect(mocks.groupBotSettingsSet).not.toHaveBeenCalled();
   expect(mocks.manage).not.toHaveBeenCalled();
+});
+
+it('lets a picked tool member approve their own requests only after a second confirmation, and only when the server supports it', async () => {
+  let saved = {
+    projectMode: 'follow' as const, projectDir: null, modelRoute: null, systemPrompt: '', allowGuestMemory: false,
+    whoCanAsk: 'all' as const, trustedMemberIds: [] as string[], guestPermission: 'auto' as const,
+    toolMembers: 'selected' as 'all' | 'selected', toolMemberIds: ['lin'] as string[], toolSelfApproveIds: [] as string[],
+    idleGuestLimitEnabled: false, idleGuestLimitMax: 5,
+  };
+  const view = () => ({ settings: saved, runtime: { consecutiveGuestReplies: 0, guestPaused: false, lastOwnerSeq: null },
+    effectiveProjectDir: null, availableProjects: [],
+    recentSelfApprovals: [{ at: 1, requesterId: 'lin', toolName: 'Bash', preview: 'npm test', decision: 'allow' as const }] });
+  const settingsGet = mocks.groupBotSettingsGet.getMockImplementation()!;
+  mocks.groupBotSettingsGet.mockImplementation(async () => view() as never);
+  const settingsSet = mocks.groupBotSettingsSet.getMockImplementation()!;
+  mocks.groupBotSettingsSet.mockImplementation(async ({ patch }: { patch: Record<string, unknown> }) => {
+    saved = { ...saved, ...patch };
+    return view() as never;
+  });
+  onTestFinished(() => { mocks.groupBotSettingsSet.mockImplementation(settingsSet); mocks.groupBotSettingsGet.mockImplementation(settingsGet); });
+  const members: BotGroupSummary['members'] = [
+    { actorId: 'me', botId: 'me', actorKind: 'human', isSelf: true, name: 'Owner', role: 'owner', status: 'active', avatar: '', avatarColor: '' },
+    { actorId: 'lin', botId: 'lin', actorKind: 'human', isSelf: false, name: 'Lin', role: 'member', status: 'active', avatar: '', avatarColor: '' },
+    { actorId: 'bot-actor', botId: 'bot', actorKind: 'bot', isOwned: true, name: 'Partner', role: 'member', status: 'active', avatar: '', avatarColor: '', guestAccess: 'tools', accessRevision: 2 },
+  ];
+  const off = renderAt({ ...group(true), members }, 'companion:bot-actor');
+  await screen.findByTestId('chat-group-bot-tool-member-list');
+  expect(screen.queryByTestId('chat-group-bot-self-approve')).toBeNull();
+  expect(screen.queryByTestId('chat-group-bot-self-approve-records')).toBeNull();
+  off.unmount();
+
+  mocks.confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  renderAt({ ...group(true), members, supportsToolApproval: true }, 'companion:bot-actor');
+  const list = await screen.findByTestId('chat-group-bot-self-approve-list');
+  expect(screen.getByTestId('chat-group-bot-self-approve-records').textContent).toContain('selfApprove.record.allow');
+  const lin = await waitFor(() => within(list).getByRole('checkbox') as HTMLInputElement);
+  await waitFor(() => expect(lin.disabled).toBe(false));
+  fireEvent.click(lin);
+  await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(1));
+  expect(mocks.groupBotSettingsSet).not.toHaveBeenCalledWith(expect.objectContaining({ patch: { toolSelfApproveIds: ['lin'] } }));
+  await waitFor(() => expect(lin.disabled).toBe(false));
+  fireEvent.click(lin);
+  await waitFor(() => expect(mocks.groupBotSettingsSet).toHaveBeenCalledWith({ groupId: expect.any(String), botId: 'bot', patch: { toolSelfApproveIds: ['lin'] } }));
+  expect(mocks.confirm).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(lin.checked).toBe(true));
+  await waitFor(() => expect(lin.disabled).toBe(false));
+  fireEvent.click(lin);
+  await waitFor(() => expect(mocks.groupBotSettingsSet).toHaveBeenCalledWith({ groupId: expect.any(String), botId: 'bot', patch: { toolSelfApproveIds: [] } }));
+  expect(mocks.confirm).toHaveBeenCalledTimes(2);
 });

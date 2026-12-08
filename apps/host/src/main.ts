@@ -5050,6 +5050,7 @@ function startDeviceLink(): void {
       hasViewer,
       hasDesktopViewer: () => nativeEventConnections.size > 0,
       untitledAttachment: () => groupI18n.t('bots.groupChat.files.untitled'),
+      toolApprovalAnswer: decision => groupI18n.t(`bots.groupChat.toolApproval.answer.${decision}`),
       profileHoldGeneration: inputQueue.profileHoldGeneration,
       profileHeld: inputQueue.isHeldForDesktop,
       endpoint: chatEndpoint,

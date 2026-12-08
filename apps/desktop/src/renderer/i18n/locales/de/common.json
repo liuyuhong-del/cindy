@@ -14031,7 +14031,43 @@
           "ATTACHMENTS_DOWNLOAD_FAILED_AND_LIMIT_REACHED": "Einige Anhänge wurden {{name}} wegen eines Downloadfehlers und der maximalen Anzahl an Anhängen nicht übermittelt. Sende die für diese Anfrage benötigten Anhänge erneut.",
           "GROUP_ASSISTANT_UNAVAILABLE": "{{name}}, verbinde dein Cindy, damit Cindy für dich arbeiten kann (gerade ist kein Cindy von dir online).",
           "GROUP_ASSISTANT_DEVICE_REQUIRED": "{{name}}, wähle einen Computer für diese Gruppe, um die Anfrage fortzusetzen.",
-          "GROUP_ASSISTANT_DEVICE_OFFLINE": "Der von {{name}} für diese Gruppe gewählte Computer ist offline."
+          "GROUP_ASSISTANT_DEVICE_OFFLINE": "Der von {{name}} für diese Gruppe gewählte Computer ist offline.",
+          "TOOL_APPROVAL_OWNER_TIMEOUT": "{{name}} brauchte eine Freigabe der Person, die ihn eingerichtet hat, und bekam 10 Minuten lang keine Antwort. Die Aktion wurde abgelehnt."
+        }
+      },
+      "toolApproval": {
+        "kind": {
+          "command": "Befehl ausführen",
+          "read": "Dateien lesen",
+          "edit": "Dateien ändern",
+          "web": "Webseite öffnen"
+        },
+        "fallback": "{{title}} braucht eine Freigabe: {{preview}}",
+        "answer": {
+          "allow": "Freigeben",
+          "deny": "Ablehnen"
+        },
+        "askMine": "{{title}}: braucht deine Freigabe",
+        "askOther": "{{title}}: wartet auf {{name}}",
+        "allow": "Freigeben",
+        "deny": "Ablehnen",
+        "expiresHint": "Wird automatisch abgelehnt, wenn innerhalb von 10 Minuten keine Antwort kommt",
+        "status": {
+          "waiting": "Wartet auf {{name}}",
+          "expired": "Nicht rechtzeitig beantwortet, automatisch abgelehnt",
+          "cancelled": "Abgebrochen",
+          "allowed": {
+            "requester": "Von {{name}} freigegeben",
+            "owner": "Von der Person freigegeben, die diesen Freund eingerichtet hat"
+          },
+          "denied": {
+            "requester": "Von {{name}} abgelehnt",
+            "owner": "Von der Person abgelehnt, die diesen Freund eingerichtet hat"
+          }
+        },
+        "answered": {
+          "allow": "Freigegeben",
+          "deny": "Abgelehnt"
         }
       },
       "settings": {
@@ -14559,6 +14595,28 @@
               "sameAsOwnerTitle": "Same access as me",
               "sameAsOwnerHint": "Requests from allowed group members run with {{name}}'s own permission tier, just like your own requests.",
               "sameAsOwnerWarning": "Warning: allowed group members can make {{name}} run commands or edit files on this computer according to its own permission tier."
+            },
+            "toolMembers": {
+              "label": "Wer {{name}} Werkzeuge nutzen lassen darf",
+              "allTitle": "Alle, die fragen dürfen",
+              "allHint": "Alle Gruppenmitglieder, die fragen dürfen, erhalten die Berechtigung oben.",
+              "selectedTitle": "Nur ausgewählte Personen",
+              "selectedHint": "Nur die unten markierten Mitglieder erhalten Werkzeuge, wenn sie {{name}} @erwähnen; alle anderen können weiter chatten. Mit „{{same}}“ können sie {{name}} außerdem Aufgaben starten, in Gruppen posten und andere Freunde aufrufen lassen.",
+              "delegateConfirm": {
+                "title": "{{member}} denselben Zugriff wie dir geben?",
+                "description": "Wenn {{member}} {{name}} in dieser Gruppe @erwähnt, arbeitet {{name}} auf diesem Computer mit seiner eigenen Berechtigungsstufe und kann für diese Person Aufgaben starten, Gruppennachrichten senden und andere Freunde aufrufen. Freigaben und Anmeldungen landen weiterhin bei dir. Entferne das Häkchen jederzeit, um den Zugriff zu widerrufen."
+              },
+              "selfApprove": {
+                "label": "Darf eigene Werkzeug-Anfragen freigeben",
+                "hint": "Wenn ein ausgewähltes Mitglied {{name}} hier erwähnt, gibt es Lesen und Bearbeiten im Projekt, normale Befehle und Webseitenabrufe direkt in der Gruppe frei. Löschen, Senden an andere, Rechte ändern, alles außerhalb des Projekts, Passwörter und Administratorabfragen bleiben bei dir.",
+                "confirmTitle": "{{member}} eigene Werkzeug-Anfragen freigeben lassen?",
+                "confirmDescription": "In Runden, die {{member}} startet, gehen alltägliche Werkzeug-Anfragen von {{name}} in der Gruppe an diese Person statt an dich, nie über die aktuelle Berechtigungsstufe hinaus. Jede Freigabe wird auf diesem Computer protokolliert. Abwählen nimmt es jederzeit zurück.",
+                "recordsTitle": "Freigaben durch Mitglieder",
+                "record": {
+                  "allow": "{{time}} {{member}} hat {{tool}} freigegeben: {{detail}}",
+                  "deny": "{{time}} {{member}} hat {{tool}} abgelehnt: {{detail}}"
+                }
+              }
             },
             "permissionConfirm": {
               "confirm": "Confirm",

@@ -204,7 +204,43 @@
       "ATTACHMENTS_DOWNLOAD_FAILED_AND_LIMIT_REACHED": "Some attachments were not delivered to {{name}} because of a download failure and the attachment limit. Resend the attachments needed for this request.",
       "GROUP_ASSISTANT_UNAVAILABLE": "{{name}}, connect your Cindy so Cindy can work for you (none of your computers has Cindy online right now).",
       "GROUP_ASSISTANT_DEVICE_REQUIRED": "Choose the computer that should handle this request for {{name}}.",
-      "GROUP_ASSISTANT_DEVICE_OFFLINE": "The computer {{name}} selected for this group is offline."
+      "GROUP_ASSISTANT_DEVICE_OFFLINE": "The computer {{name}} selected for this group is offline.",
+      "TOOL_APPROVAL_OWNER_TIMEOUT": "{{name}} needed approval from the person who set it up and got no answer within 10 minutes, so the action was denied."
+    }
+  },
+  "toolApproval": {
+    "kind": {
+      "command": "Run a command",
+      "read": "Read files",
+      "edit": "Edit files",
+      "web": "Open a web page"
+    },
+    "fallback": "{{title}} needs approval: {{preview}}",
+    "answer": {
+      "allow": "Approve",
+      "deny": "Deny"
+    },
+    "askMine": "{{title}}: needs your approval",
+    "askOther": "{{title}}: waiting for {{name}}",
+    "allow": "Approve",
+    "deny": "Deny",
+    "expiresHint": "Denied automatically if not answered within 10 minutes",
+    "status": {
+      "waiting": "Waiting for {{name}}",
+      "expired": "Not answered in time, denied automatically",
+      "cancelled": "Cancelled",
+      "allowed": {
+        "requester": "Approved by {{name}}",
+        "owner": "Approved by the person who set up this buddy"
+      },
+      "denied": {
+        "requester": "Denied by {{name}}",
+        "owner": "Denied by the person who set up this buddy"
+      }
+    },
+    "answered": {
+      "allow": "Approved",
+      "deny": "Denied"
     }
   },
   "plan": {

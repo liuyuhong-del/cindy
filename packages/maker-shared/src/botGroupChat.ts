@@ -40,6 +40,7 @@ export const BOT_GROUP_CAPABILITY_NOTICE_CODES = [
   'GROUP_AUTHORIZATION_REQUIRED', 'GROUP_AUTHORIZATION_UNAVAILABLE', 'ATTACHMENTS_UNAVAILABLE',
   'ATTACHMENTS_DOWNLOAD_FAILED', 'ATTACHMENTS_LIMIT_REACHED', 'ATTACHMENTS_DOWNLOAD_FAILED_AND_LIMIT_REACHED',
   'GROUP_ASSISTANT_UNAVAILABLE', 'GROUP_ASSISTANT_DEVICE_REQUIRED', 'GROUP_ASSISTANT_DEVICE_OFFLINE',
+  'TOOL_APPROVAL_OWNER_TIMEOUT',
 ] as const;
 export type BotGroupCapabilityNoticeCode = typeof BOT_GROUP_CAPABILITY_NOTICE_CODES[number];
 export function isBotGroupCapabilityNoticeCode(value: unknown): value is BotGroupCapabilityNoticeCode {
@@ -269,6 +270,7 @@ export interface BotGroupMessageView {
   runtimeFailureReason?: BotGroupRuntimeFailureReason;
   runtimeFailureDiagnostic?: BotGroupLocalFailureDiagnostic;
   capabilityNoticeCode?: BotGroupCapabilityNoticeCode;
+  toolApproval?: BotGroupToolApprovalView;
   canChooseAssistantDevice?: true;
   planId: string | null;
   files: string[];
@@ -278,6 +280,107 @@ export interface BotGroupMessageView {
   threadUnread?: BotGroupThreadUnread;
   threadShare?: BotGroupThreadShareView;
   readByOthers?: boolean;
+}
+
+export const BOT_GROUP_TOOL_APPROVAL_NAMESPACE = 'cindy.tool-approval';
+export const BOT_GROUP_TOOL_APPROVAL_DECISION_NAMESPACE = 'cindy.tool-approval-decision';
+export const BOT_GROUP_TOOL_APPROVAL_REVISION = 1;
+export const BOT_GROUP_TOOL_APPROVAL_TITLE_MAX = 120;
+export const BOT_GROUP_TOOL_APPROVAL_PREVIEW_MAX = 600;
+export type BotGroupToolApprovalStatus = 'pending' | 'allowed' | 'denied' | 'expired' | 'cancelled';
+export type BotGroupToolApprovalDecider = 'requester' | 'owner' | 'timeout';
+export interface BotGroupToolApprovalRequestData {
+  approvalId: string;
+  requesterId: string;
+  title: string;
+  preview: string;
+  expiresAt: number;
+  status: BotGroupToolApprovalStatus;
+  decidedBy?: BotGroupToolApprovalDecider;
+}
+export type BotGroupToolApprovalView =
+  | ({ phase: 'request'; mine: boolean } & BotGroupToolApprovalRequestData)
+  | { phase: 'decision'; approvalId: string; decision: 'allow' | 'deny' };
+
+const APPROVAL_ID = /^[A-Za-z0-9_-]{8,80}$/;
+const APPROVAL_STATUSES: readonly BotGroupToolApprovalStatus[] = ['pending', 'allowed', 'denied', 'expired', 'cancelled'];
+const APPROVAL_DECIDERS: readonly BotGroupToolApprovalDecider[] = ['requester', 'owner', 'timeout'];
+
+function clipApprovalText(value: string, max: number): string {
+  const flat = value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
+  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
+}
+
+export function buildBotGroupToolApprovalCard(data: BotGroupToolApprovalRequestData, fallback: string) {
+  return {
+    type: 'card' as const, namespace: BOT_GROUP_TOOL_APPROVAL_NAMESPACE, schemaRevision: BOT_GROUP_TOOL_APPROVAL_REVISION,
+    fallback,
+    data: {
+      approvalId: data.approvalId, requesterId: data.requesterId,
+      title: clipApprovalText(data.title, BOT_GROUP_TOOL_APPROVAL_TITLE_MAX),
+      preview: clipApprovalText(data.preview, BOT_GROUP_TOOL_APPROVAL_PREVIEW_MAX),
+      expiresAt: data.expiresAt, status: data.status, ...(data.decidedBy ? { decidedBy: data.decidedBy } : {}),
+    },
+  };
+}
+
+export function buildBotGroupToolApprovalDecision(approvalId: string, decision: 'allow' | 'deny', fallback: string) {
+  return {
+    type: 'card' as const, namespace: BOT_GROUP_TOOL_APPROVAL_DECISION_NAMESPACE, schemaRevision: BOT_GROUP_TOOL_APPROVAL_REVISION,
+    fallback, data: { approvalId, decision },
+  };
+}
+
+type ApprovalMessage = {
+  deleted?: unknown; author?: { kind?: unknown }; origin?: unknown; maskAttribution?: unknown;
+  content: readonly { type?: unknown; namespace?: unknown; schemaRevision?: unknown; data?: unknown }[];
+};
+
+function approvalCard(message: ApprovalMessage, namespace: string): Record<string, unknown> | null {
+  if (message.deleted === true || message.content.length !== 1) return null;
+  const card = message.content[0];
+  if (card?.type !== 'card' || card.namespace !== namespace || card.schemaRevision !== BOT_GROUP_TOOL_APPROVAL_REVISION) return null;
+  return card.data && typeof card.data === 'object' && !Array.isArray(card.data) ? card.data as Record<string, unknown> : null;
+}
+
+export function readBotGroupToolApprovalRequest(message: ApprovalMessage): BotGroupToolApprovalRequestData | null {
+  if (message.author?.kind !== 'bot' || (message.origin !== undefined && message.origin !== 'bot')) return null;
+  const data = approvalCard(message, BOT_GROUP_TOOL_APPROVAL_NAMESPACE);
+  if (!data) return null;
+  const { approvalId, requesterId, title, preview, expiresAt, status, decidedBy } = data;
+  if (typeof approvalId !== 'string' || !APPROVAL_ID.test(approvalId)) return null;
+  if (typeof requesterId !== 'string' || !requesterId) return null;
+  if (typeof expiresAt !== 'number' || !Number.isFinite(expiresAt)) return null;
+  if (!APPROVAL_STATUSES.includes(status as BotGroupToolApprovalStatus)) return null;
+  return {
+    approvalId, requesterId,
+    title: typeof title === 'string' ? clipApprovalText(title, BOT_GROUP_TOOL_APPROVAL_TITLE_MAX) : '',
+    preview: typeof preview === 'string' ? clipApprovalText(preview, BOT_GROUP_TOOL_APPROVAL_PREVIEW_MAX) : '',
+    expiresAt, status: status as BotGroupToolApprovalStatus,
+    ...(APPROVAL_DECIDERS.includes(decidedBy as BotGroupToolApprovalDecider) ? { decidedBy: decidedBy as BotGroupToolApprovalDecider } : {}),
+  };
+}
+
+export function readBotGroupToolApprovalDecision(message: ApprovalMessage): { approvalId: string; decision: 'allow' | 'deny' } | null {
+  if (message.author?.kind !== 'human' || message.maskAttribution) return null;
+  if (message.origin !== undefined && message.origin !== 'user') return null;
+  const data = approvalCard(message, BOT_GROUP_TOOL_APPROVAL_DECISION_NAMESPACE);
+  if (!data) return null;
+  const { approvalId, decision } = data;
+  if (typeof approvalId !== 'string' || !APPROVAL_ID.test(approvalId)) return null;
+  if (decision !== 'allow' && decision !== 'deny') return null;
+  return { approvalId, decision };
+}
+
+export function botGroupToolApprovalView(message: ApprovalMessage, selfId: string): BotGroupToolApprovalView | undefined {
+  const request = readBotGroupToolApprovalRequest(message);
+  if (request) return { phase: 'request', mine: request.requesterId === selfId, ...request };
+  const decision = readBotGroupToolApprovalDecision(message);
+  return decision ? { phase: 'decision', ...decision } : undefined;
+}
+
+export function botGroupToolApprovalAnswerable(view: BotGroupToolApprovalView | undefined, now: number): boolean {
+  return view?.phase === 'request' && view.mine && view.status === 'pending' && now < view.expiresAt;
 }
 
 export interface BotGroupThreadUnread {
@@ -927,6 +1030,7 @@ export function chatGroupNotificationPreference(
 export interface BotGroupSummary {
   supportsPersonalMentionHistory?: boolean;
   supportsGroupThreadIndex?: boolean;
+  supportsToolApproval?: boolean;
   round?: BotGroupRoundView;
   supportsMemberInvites?: boolean;
   allowMemberInvites?: boolean;
@@ -1398,6 +1502,7 @@ export type ChatGroupAction =
   | { type: 'read'; messageId: string; conversationKind?: 'direct'; failureReadAt?: number }
   | { type: 'assistantDevice'; deviceId: string }
   | { type: 'cancelAssistantDeviceWait'; executionId: string }
+  | { type: 'toolApproval'; messageId: string; decision: 'allow' | 'deny' }
   | { type: 'notifications'; mode: ChatGroupNotificationMode }
   | { type: 'update'; name: string; topic: string; description: string; expectedRevision: number; responseMode?: BotGroupReplyMode; speakingMode?: BotGroupSpeakingMode; allowMentionAllBots?: boolean; allowMemberMentionAll?: boolean; allowMemberInvites?: boolean; assistant?: boolean }
   | { type: 'nickname'; actorId: string; nickname: string | null }

@@ -204,7 +204,43 @@
       "ATTACHMENTS_DOWNLOAD_FAILED_AND_LIMIT_REACHED": "部分附件下載失敗，另一些超出本輪數量上限，未能交給 {{name}}。請分批重新傳送需要的附件。",
       "GROUP_ASSISTANT_UNAVAILABLE": "{{name}}，連君之 Cindy，而後 Cindy 可代君行事（君之電腦今無在線之 Cindy）。",
       "GROUP_ASSISTANT_DEVICE_REQUIRED": "{{name}}，請擇本群執行之機，既擇即續此事。",
-      "GROUP_ASSISTANT_DEVICE_OFFLINE": "{{name}} 於本群所擇之機已離線。"
+      "GROUP_ASSISTANT_DEVICE_OFFLINE": "{{name}} 於本群所擇之機已離線。",
+      "TOOL_APPROVAL_OWNER_TIMEOUT": "{{name}} 有一事待設之者準之，十分鐘無應，已自駁。"
+    }
+  },
+  "toolApproval": {
+    "kind": {
+      "command": "行令",
+      "read": "閱卷",
+      "edit": "改卷",
+      "web": "觀網頁"
+    },
+    "fallback": "{{title}}，待準：{{preview}}",
+    "answer": {
+      "allow": "準",
+      "deny": "駁"
+    },
+    "askMine": "{{title}}，待汝準之",
+    "askOther": "{{title}}，待 {{name}} 準之",
+    "allow": "準",
+    "deny": "駁",
+    "expiresHint": "十分鐘不準，則自駁之",
+    "status": {
+      "waiting": "待 {{name}} 準之",
+      "expired": "逾時未準，已自駁",
+      "cancelled": "已罷",
+      "allowed": {
+        "requester": "{{name}} 已準",
+        "owner": "設此同伴者已準"
+      },
+      "denied": {
+        "requester": "{{name}} 已駁",
+        "owner": "設此同伴者已駁"
+      }
+    },
+    "answered": {
+      "allow": "已準",
+      "deny": "已駁"
     }
   },
   "plan": {
